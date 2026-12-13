@@ -9,7 +9,7 @@ export function Base64Page() {
 
   return (
     <section className="base64-page" aria-label="Base64 y PDF">
-      <div className="base64-actions" role="group" aria-label="Dirección">
+      <div className="view-tabs base64-mode" role="group" aria-label="Dirección">
         <button type="button" aria-pressed={mode === 'toPdf'} onClick={() => setMode('toPdf')}>
           Base64 → PDF
         </button>

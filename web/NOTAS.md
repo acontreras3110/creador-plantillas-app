@@ -677,3 +677,19 @@ la mitad y con el Base64 de una imagen.
 cabecera `%PDF-` y el tamaño antes. La caja muestra solo los primeros 5.000 caracteres: copiar y descargar llevan todo.
 
 🔍 Pruébalo: convierte un PDF, copia el Base64 y pégalo en «Base64 → PDF»: debe salir el mismo documento.
+
+## Repaso de estilos (`index.css`, `compare.css`)
+
+- **Scroll horizontal en móvil**: `grid-template-columns: 1fr` es `minmax(auto, 1fr)`: la columna no baja del
+  ancho mínimo de su contenido. ❌ `1fr` con una barra `nowrap` dentro. ✅ `minmax(0, 1fr)` + `flex-wrap: wrap`.
+- Las reglas de pantallas estrechas van juntas **al final** de `index.css` (900, 700 y 500 px): a igual
+  especificidad gana la última.
+- **Especificidad**: `main input:not(...)` pesa más que `.template-name` o `.form-field input`; lo que esas
+  reglas ponían de `padding`/`font-size` nunca se aplicó (borrado).
+- Variables nuevas: `--warning`, `--warning-border`, `--radius`, `--radius-card`, `--mono`.
+- Dos estilos de selección: **relleno** (`.page-tabs`, solo la navegación principal y la posición de la marca de
+  agua) y **suave** (`.view-tabs`, todas las subpestañas, también las de Comparar y Base64).
+- Campo con error: borde + `box-shadow`, no `outline`, para no tapar el anillo de foco.
+
+🔍 Pruébalo: DevTools → modo dispositivo a 375 px y en consola
+`document.documentElement.scrollWidth <= innerWidth` en cada pestaña.
