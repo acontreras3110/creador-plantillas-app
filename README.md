@@ -83,6 +83,11 @@ borrado en rojo), su **aspecto** (A, B y una imagen con los píxeles distintos e
 ambos textos **lado a lado**. Todo ocurre en el navegador con pdf.js: los PDF no se suben a ningún servidor.
 Límites: 20 MB y 100 páginas por archivo; PDF con contraseña, dañado o sin texto (escaneado) se avisa sin romper. Las fuentes y recursos de pdf.js se sirven desde la propia app (sin CDN).
 
+## Base64 ⇄ PDF
+
+Cuarta pestaña: pega un Base64 (solo, como `data:` URL o la respuesta JSON de la API con `pdfBase64`), o elige un
+archivo `.txt`/`.json`, para ver y descargar el PDF. También al revés: elige un PDF y copia o descarga su Base64. Todo en el navegador, sin llamar a la API. Las descargas se llaman `documento-DD_MM_AA-HHMMSS`.
+
 ## Secciones de plantillas
 
 Cada plantilla puede ir en una sección con niveles: `poliza > renovacion > cliente 1`. Se escribe en el campo
@@ -199,6 +204,7 @@ react-fullstack-app/
             ├── templates/      página, barra (abrir/guardar/borrar), api.ts, queries.ts
             ├── html-template/  editor: Diseño · Código · Vista previa, variables, importar
             ├── compare/        «Comparar PDF»: dos PDF locales, diff de texto + visual (sin subir nada)
+            ├── base64/         «Base64 ⇄ PDF»: convierte en el navegador
             ├── fill/           formulario dinámico, listas, vista previa en vivo, visor del PDF y su contenido
             ├── template/       tipos compartidos
             └── health/         indicador de conexión con la API
@@ -552,6 +558,7 @@ flowchart TB
   App --> Page["TemplateEditorPage<br/>useTemplate(id) · pestañas"]
   Page --> WS["✎ HtmlTemplateWorkspace<br/>estado del borrador: name, html"]
   Page --> Cmp["🔍 ComparePage<br/>comparePdfs · AbortController · sin servidor"]
+  Page --> B64["🧩 Base64Page<br/>Base64ToPdf · PdfToBase64 · PdfViewer"]
   Page --> Fill["📝 FillTemplate<br/>useGeneratePdf() · useTemplateForm()"]
   WS --> Bar["TemplateBar<br/>abrir · guardar · borrar"]
   WS --> Design["DesignEditor"]
