@@ -660,3 +660,20 @@ React ni pdf.js—, vistas `TextView` / `VisualView` / `SideBySideView`, `FilePi
 🔍 Pruébalo: compara dos PDF casi iguales (Texto: verde/rojo; Visual: rojo en la tercera imagen). Prueba un
 `.txt`, un PDF corrupto, y lanza «Comparar» y cambia un archivo a mitad: no aparece el resultado viejo.
 En DevTools → Red no sale ninguna petición con los PDF.
+
+## Pestaña «Base64 ⇄ PDF» (`feature/base64/`)
+
+- `parseBase64Pdf` (pura): acepta Base64 solo, `data:...;base64,` o el JSON de la API (`pdfBase64`).
+  Valida caracteres y que empiece como un PDF (`%PDF-`) antes de mostrar nada. Acepta Base64 URL-safe.
+- Las descargas se llaman `documento-DD_MM_AA-HHMMSS` (`documentName`), con la hora local del momento en que se generan.
+- El resultado se calcula en el clic, no en un `useEffect`; editar el texto lo borra.
+- `file.text()` es async: un contador en `useRef` descarta la lectura si el usuario ya cambió algo.
+- Reutiliza `PdfViewer` (Blob URL que se revoca sola). No hay petición a la API.
+
+🔍 Pruébalo: genera un PDF en «Rellenar», copia la respuesta de Postman y pégala. Prueba con el texto cortado a
+la mitad y con el Base64 de una imagen.
+
+**PDF a Base64** (`PdfToBase64`, misma pestaña): `FileReader.readAsDataURL` convierte sin bloquear; se comprueba la
+cabecera `%PDF-` y el tamaño antes. La caja muestra solo los primeros 5.000 caracteres: copiar y descargar llevan todo.
+
+🔍 Pruébalo: convierte un PDF, copia el Base64 y pégalo en «Base64 → PDF»: debe salir el mismo documento.

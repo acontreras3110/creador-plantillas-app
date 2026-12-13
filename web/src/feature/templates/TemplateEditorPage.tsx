@@ -15,6 +15,7 @@
 //      se pierden los cambios sin guardar del editor (y lo escrito en el formulario).
 //   ✅ Ambos montados; el inactivo se oculta con el atributo `hidden`. El estado sigue vivo.
 import { useState } from 'react'
+import { Base64Page } from '../base64/Base64Page'
 import { ComparePage } from '../compare/ComparePage'
 import { FillTemplate } from '../fill/FillTemplate'
 import { HtmlTemplateWorkspace, type TemplateDraft } from '../html-template/HtmlTemplateWorkspace'
@@ -25,7 +26,7 @@ const NEW_DRAFT: TemplateDraft = { name: '', folder: '', html: BLANK_TEMPLATE, v
 
 export function TemplateEditorPage() {
   const [session, setSession] = useState<{ id: number | null; n: number }>({ id: null, n: 0 })
-  const [tab, setTab] = useState<'edit' | 'fill' | 'compare'>('edit')
+  const [tab, setTab] = useState<'edit' | 'fill' | 'compare' | 'base64'>('edit')
   const template = useTemplate(session.id)
 
   // "Abre esta plantilla" (o null = nueva). Siempre vuelve al editor.
@@ -71,6 +72,9 @@ export function TemplateEditorPage() {
         <button type="button" aria-pressed={tab === 'compare'} onClick={() => setTab('compare')}>
           🔍 Comparar PDF
         </button>
+        <button type="button" aria-pressed={tab === 'base64'} onClick={() => setTab('base64')}>
+          🧩 Base64 ⇄ PDF
+        </button>
       </nav>
 
       <div hidden={tab !== 'edit'}>
@@ -84,6 +88,9 @@ export function TemplateEditorPage() {
       {/* Siempre montada (oculta): conserva archivos y resultado al cambiar de pestaña. */}
       <div hidden={tab !== 'compare'}>
         <ComparePage />
+      </div>
+      <div hidden={tab !== 'base64'}>
+        <Base64Page />
       </div>
       {saved && (
         <div hidden={tab !== 'fill'}>
