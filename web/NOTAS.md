@@ -723,6 +723,9 @@ el foco, así que la última selección vive en una ref.
   plantilla: "Quitar formato" no lo toca (ni el interlineado o la alineación del bloque).
 - Quitar viñetas: los bloques del `<li>` salen tal cual y solo el texto suelto va a un `<p>`; al partir, el
   `id` se queda en la primera parte y la numeración sigue (`start`).
+- Número y viñeta heredan del `<li>`, no del `<span>`: si toda la viñeta comparte fuente, tamaño o color,
+  `syncMarker` los copia al `<li>`. Al centrar o alinear a la derecha, `list-style-position: inside`
+  para que el número se mueva con el texto.
 - `try/finally` en `runAction`: un fallo a medias igual se sincroniza y se puede deshacer.
 - Un envoltorio no cruza `{{#each}}`/`{{#if}}`, celdas ni bloques. Si no se puede, no se toca nada.
 

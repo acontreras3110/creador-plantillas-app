@@ -231,6 +231,48 @@ function styleLeaves(doc: Document, leaves: Node[], prop: InlineProp, value: str
   }
 }
 
+// ---------- Número / viñeta ----------
+
+// ❌ El número y la viñeta heredan del <li>, no del <span> del texto: quedaban chicos.
+// ✅ Si TODO el texto de la viñeta comparte fuente, tamaño o color, se copia al <li>.
+const MARKER_PROPS: InlineProp[] = ['font-size', 'font-family', 'color']
+
+/** Valor de `prop` tal cual está escrito en style="" (el.style lo reescribiría). */
+function styleOf(el: Element, prop: string): string | undefined {
+  for (const declaration of (el.getAttribute('style') ?? '').match(DECLARATION) ?? []) {
+    const colon = declaration.indexOf(':')
+    if (declaration.slice(0, colon).trim().toLowerCase() === prop) return declaration.slice(colon + 1).trim()
+  }
+}
+
+const itemsOf = (leaves: Node[]) => new Set(leaves.map((leaf) => leaf.parentElement!.closest('li')).filter((li) => li !== null))
+
+function syncMarker(li: Element) {
+  const leaves: Node[] = []
+  walkLeaves(li, (leaf) => leaves.push(leaf))
+  if (!leaves.length) return
+  for (const prop of MARKER_PROPS) {
+    const values = leaves.map((leaf) => {
+      let el = leaf.parentElement!
+      while (el !== li && styleOf(el, prop) === undefined) el = el.parentElement!
+      return styleOf(el, prop)
+    })
+    const value = same(values)
+    if (value !== undefined) setStyle(li, prop, value)
+  }
+}
+
+// ❌ text-align mueve el texto, pero el número o la viñeta quedan fuera, pegados a la izquierda.
+// ✅ Centrado o a la derecha: list-style-position: inside, y viajan junto al texto.
+function alignMarker(li: Element) {
+  const align = styleOf(li, 'text-align')
+  if (align === undefined) return
+  // Con un bloque dentro (<p>, sublista), "inside" dejaría el número solo en su línea.
+  const inside = (align === 'center' || align === 'right') && !hasBlockChild(li)
+  if (inside) setStyle(li, 'list-style-position', 'inside')
+  else if (styleOf(li, 'list-style-position') === 'inside') setStyle(li, 'list-style-position', null)
+}
+
 function rangeAround(doc: Document, leaves: Node[]): Range {
   const range = doc.createRange()
   const first = leaves[0]!
@@ -341,6 +383,7 @@ export function applyInline(doc: Document, range: Range, prop: InlineProp, value
     const leaves = splitLeaves(doc, range)
     if (!leaves.length) return null
     styleLeaves(doc, leaves, prop, value)
+    itemsOf(leaves).forEach(syncMarker)
     return rangeAround(doc, leaves)
   }
   // Sin selección: todo el texto del bloque, en <span>. ❌ En el style del bloque: "Quitar
@@ -349,8 +392,10 @@ export function applyInline(doc: Document, range: Range, prop: InlineProp, value
   if (!block || block.el?.matches('[data-page-break]')) return null
   const keep = keepRange(doc, range)
   const leaves = leavesOfBlock(block)
-  if (leaves.length) styleLeaves(doc, leaves, prop, value)
-  else if (block.el) setStyle(block.el, prop, value) // bloque vacío: para lo que se escriba
+  if (leaves.length) {
+    styleLeaves(doc, leaves, prop, value)
+    itemsOf(leaves).forEach(syncMarker)
+  } else if (block.el) setStyle(block.el, prop, value) // bloque vacío: para lo que se escriba
   return keep.restore()
 }
 
@@ -363,6 +408,7 @@ export function applyBlockStyle(doc: Document, range: Range, prop: BlockProp, va
     const el = block.el ?? wrap(doc, block.run, 'div') // texto suelto: necesita su propia caja
     stripDescendants(el, [prop])
     setStyle(el, prop, value)
+    if (prop === 'text-align' && el.tagName === 'LI') alignMarker(el)
   }
   return keep.restore()
 }
@@ -438,6 +484,7 @@ function unlistItem(li: Element, replaced: Map<Node, Node>): Node[] {
     else if (attr.name === 'style') first.setAttribute('style', `${attr.value}; ${first.getAttribute('style')}`)
     else if (attr.name === 'class') first.setAttribute('class', `${attr.value} ${first.getAttribute('class')}`)
   }
+  setStyle(first, 'list-style-position', null) // ya no hay número que mover
   replaced.set(li, first)
   return out
 }
@@ -505,6 +552,11 @@ export function toggleList(doc: Document, range: Range, tag: ListTag): Range | n
     const list = doc.createElement(tag)
     paragraphs[0]!.before(list)
     paragraphs.forEach((p) => list.append(retag(p, 'li', keep.replaced)))
+    // Texto que ya traía tamaño o alineación antes de ser lista.
+    ;[...list.children].forEach((item) => {
+      syncMarker(item)
+      alignMarker(item)
+    })
     return keep.restore()
   }
 
@@ -519,6 +571,7 @@ export function toggleList(doc: Document, range: Range, tag: ListTag): Range | n
   if (block!.el) block!.el.append(list)
   else content[0]!.parentNode!.insertBefore(list, content[0]!)
   li.append(...content)
+  syncMarker(li)
   if (block!.el) keep.replaced.set(block!.el, li)
   return keep.restore()
 }
@@ -582,6 +635,14 @@ export function clearFormat(doc: Document, range: Range): Range | null {
     leaves = leavesOfBlock(block)
   } else leaves = splitLeaves(doc, range)
   if (!leaves.length) return null
+
+  // Viñetas seleccionadas enteras: se les quita lo que syncMarker les copió.
+  const selected = new Set(leaves)
+  for (const li of itemsOf(leaves)) {
+    const own: Node[] = []
+    walkLeaves(li, (leaf) => own.push(leaf))
+    if (own.every((leaf) => selected.has(leaf))) MARKER_PROPS.forEach((p) => setStyle(li, p, null))
+  }
 
   for (const run of runsOf(leaves)) {
     run.forEach((node) => {
