@@ -16,6 +16,11 @@
   --desk: #e4e8f1;
   --danger-soft: #fef3f2;
   --danger-border: #fecdca;
+  --warning: #8a6100;
+  --warning-border: #c9a400;
+  --radius: 8px;
+  --radius-card: 12px;
+  --mono: ui-monospace, Consolas, monospace;
 }
 
 /* Tema oscuro: solo cambian las variables; el resto del CSS es el mismo. */
@@ -33,6 +38,7 @@
   --desk: #0a0c11;
   --danger-soft: #34191a;
   --danger-border: #6b2b2b;
+  --warning: #e5a50a;
 }
 
 body {
@@ -43,6 +49,7 @@ body {
 main {
   margin: 0 auto;
   padding: 14px 20px;
+  accent-color: var(--accent); /* range, checkbox y progress */
 }
 
 /* Controles. Con `main` delante para no tocar las herramientas de desarrollo. */
@@ -51,7 +58,7 @@ main button {
   font-size: 0.87rem;
   padding: 7px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--card);
   color: inherit;
   cursor: pointer;
@@ -67,8 +74,7 @@ main button:disabled {
   cursor: default;
 }
 
-main button.primary,
-main button[type='submit'].primary {
+main button.primary {
   background: var(--primary);
   border-color: var(--primary);
   color: #fff;
@@ -86,18 +92,36 @@ main textarea {
   font-size: 0.9rem;
   padding: 7px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--card);
   color: inherit;
 }
 
-main :is(input, select, textarea, button, summary):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+/* El botón nativo de los <input type=file>, igual que el resto de botones. */
+main input[type='file'] {
+  max-width: 100%;
+  font: inherit;
+  font-size: 0.87rem;
 }
 
-main input[type='range'] {
-  accent-color: var(--accent);
+main input[type='file']::file-selector-button {
+  font: inherit;
+  margin-right: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: inherit;
+  cursor: pointer;
+}
+
+main a {
+  color: var(--accent);
+}
+
+main :is(input, select, textarea, button, summary, a, pre):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .error {
@@ -134,12 +158,6 @@ main input[type='range'] {
   align-items: start;
 }
 
-@media (max-width: 900px) {
-  .html-workspace {
-    grid-template-columns: 1fr;
-  }
-}
-
 .section-header {
   display: flex;
   justify-content: space-between;
@@ -166,8 +184,14 @@ main input[type='range'] {
 /* Pestañas de vista y botones de formato comparten estilo */
 .view-tabs {
   display: flex;
+  flex-wrap: wrap; /* en columna estrecha bajan de línea, cada rótulo entero */
   gap: 4px;
   white-space: nowrap;
+}
+
+/* Algo más compactos: así pestañas + acciones caben en una fila a 800 px. */
+main .section-header button {
+  padding-inline: 9px;
 }
 
 main .view-tabs button[aria-pressed='true'],
@@ -187,8 +211,8 @@ main .design-format button[aria-pressed='true'] {
 .image-warning {
   margin: 0 0 8px;
   padding: 6px 10px;
-  border: 1px solid #c9a400;
-  border-radius: 6px;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius);
   font-size: 0.85rem;
   max-height: 20vh;
   overflow-y: auto;
@@ -231,13 +255,14 @@ main .design-format button[aria-pressed='true'] {
 
 .code-pane .cm-editor {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: 12px;
 }
 
 /* ---------- Hoja (diseño y vista previa) ---------- */
 .preview-toolbar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
@@ -245,19 +270,61 @@ main .design-format button[aria-pressed='true'] {
   font-size: 0.9rem;
 }
 
-.design-format {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+/* El Zoom no se parte ni queda suelto: si baja de línea, se va a la derecha. */
+.preview-toolbar > label {
+  margin-left: auto;
+  white-space: nowrap;
 }
 
-.design-format button {
-  min-width: 36px;
+.design-format {
+  flex: 1 1 420px; /* ocupa lo que deja el Zoom; si no cabe, el Zoom baja */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+/* Cada grupo baja de línea entero (y dentro, si no cabe, también se parte). */
+.format-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+
+/* `main input/select:not(...)` pesa más: se repite `main` para ajustar alto y relleno. */
+main .design-format select,
+main .design-format input.format-size {
+  padding: 5px 6px;
+  font-size: 0.85rem;
+}
+
+main .design-format input.format-size {
+  width: 3.6em;
+  text-align: center;
+  appearance: textfield; /* sin flechas: ya están − y + */
+}
+
+.format-size::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+main .design-format input.format-color {
+  width: 34px;
+  height: 33px;
+  padding: 3px;
+  cursor: pointer;
+}
+
+main .design-format button {
+  min-width: 34px;
+  padding-inline: 8px;
 }
 
 .toolbar-sep {
   width: 1px;
-  margin: 0 4px;
+  margin: 0 2px;
   background: var(--border);
 }
 
@@ -268,7 +335,7 @@ main .design-format button[aria-pressed='true'] {
   padding: 16px;
   background: var(--desk);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   box-sizing: border-box;
 }
 
@@ -302,7 +369,7 @@ main .design-format button[aria-pressed='true'] {
   flex-shrink: 0;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   padding: 0 12px;
 }
 
@@ -436,7 +503,7 @@ main .variable-required[aria-pressed='true'] {
   padding: 8px;
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 
 /* Posición de la marca de agua: 3 x 3, como la hoja. */
@@ -444,12 +511,6 @@ main .variable-required[aria-pressed='true'] {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 4px;
-}
-
-main .position-grid button[aria-pressed='true'] {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: #fff;
 }
 
 .image-size {
@@ -470,6 +531,11 @@ main .position-grid button[aria-pressed='true'] {
   align-items: center;
   gap: 8px;
 }
+
+.image-size .toolbar-sep {
+  align-self: stretch; /* con align-items:center medía 0 de alto */
+}
+
 /* ---------- Importar HTML ---------- */
 .import-dialog {
   background: var(--card);
@@ -488,16 +554,20 @@ main .position-grid button[aria-pressed='true'] {
   margin-top: 0;
 }
 
-.import-dialog textarea {
+/* Cajas de código pegado (diálogos de importar y pestaña Base64). */
+.import-dialog textarea,
+.base64-page textarea {
   width: 100%;
   box-sizing: border-box;
   margin-top: 8px;
-  font-family: ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 0.8rem;
+  resize: vertical;
 }
 
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 8px;
@@ -513,35 +583,28 @@ main .position-grid button[aria-pressed='true'] {
   padding: 10px 12px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.template-bar select {
-  max-width: 260px;
+  border-radius: var(--radius-card);
 }
 
 .template-name {
   flex: 1;
   min-width: 180px;
-  font-size: 1rem;
-  padding: 4px 8px;
 }
 
 .save-status {
   font-size: 0.85rem;
-  opacity: 0.7;
+  color: var(--muted);
   min-width: 90px;
 }
 
 .save-status.dirty {
-  color: #e5a50a;
-  opacity: 1;
+  color: var(--warning);
 }
-
 
 /* ---------- Pestañas de página + formulario dinámico (paso 5) ---------- */
 .page-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 12px;
 }
@@ -551,12 +614,18 @@ main .page-tabs button {
   border-radius: 99px;
 }
 
-main .page-tabs button[aria-pressed='true'] {
+/* Selección «fuerte» (relleno): pestañas de página y posición de la marca de agua. */
+main .page-tabs button[aria-pressed='true'],
+main .position-grid button[aria-pressed='true'] {
   background: var(--primary);
   border-color: var(--primary);
   color: #fff;
+}
+
+main .page-tabs button[aria-pressed='true'] {
   font-weight: 600;
 }
+
 .fill-layout {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -564,19 +633,12 @@ main .page-tabs button[aria-pressed='true'] {
   align-items: start;
 }
 
-@media (max-width: 900px) {
-  .fill-layout {
-    /* minmax(0, …) y no `1fr`: una línea larga del <pre> no puede ensanchar la columna. */
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* El formulario, en su tarjeta. */
 .fill-layout > :first-child {
   padding: 4px 18px 18px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
 }
 
 .form-grid {
@@ -592,23 +654,21 @@ main .page-tabs button[aria-pressed='true'] {
   font-size: 0.85rem;
 }
 
-.form-field input {
-  padding: 5px 8px;
-  font-size: 0.95rem;
-}
-
+/* Borde y sombra, no `outline`: así el anillo de foco se sigue viendo en un campo con error. */
 .form-field input[aria-invalid='true'] {
-  outline: 2px solid #e5484d;
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
 }
 
 .req {
-  color: #e5484d;
+  color: var(--danger);
 }
 
 .list-field {
   margin: 14px 0;
+  min-width: 0; /* un fieldset, por defecto, no encoge por debajo de su contenido */
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 
 .list-row {
@@ -624,7 +684,7 @@ main .page-tabs button[aria-pressed='true'] {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
+  margin: 14px 0; /* la barra de arriba no puede tocar el primer rótulo */
 }
 
 .fill-result {
@@ -638,7 +698,7 @@ main .page-tabs button[aria-pressed='true'] {
   font-size: 0.8rem;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 
 /* ---------- Visor PDF (paso 6) ---------- */
@@ -651,22 +711,22 @@ main .page-tabs button[aria-pressed='true'] {
 .pdf-viewer iframe {
   width: 100%;
   height: calc(100vh - 150px);
+  box-sizing: border-box;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: #fff;
 }
 
 /* ---------- Columna derecha: vista previa en vivo | PDF (paso 7) ---------- */
 .result-tabs {
-  flex-wrap: wrap; /* 5 pestañas: en columna estrecha bajan de línea (cada rótulo, entero) */
   margin-bottom: 8px;
 }
 
 .result-notice {
   margin: 0 0 8px;
   padding: 6px 10px;
-  border: 1px solid #c9a400;
-  border-radius: 6px;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius);
   font-size: 0.85rem;
 }
 
@@ -725,25 +785,21 @@ main .page-tabs button[aria-pressed='true'] {
 /* Árbol de secciones */
 .template-picker { position: relative; }
 .template-picker > summary { list-style: none; cursor: pointer; padding: 6px 12px; border: 1px solid var(--border);
-  border-radius: 8px; min-width: 200px; max-width: 280px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  border-radius: var(--radius); min-width: 200px; max-width: 280px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .template-picker > summary::after { content: ' ▾'; color: var(--muted); }
 .template-tree { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; width: max-content; min-width: 260px;
-  max-width: 420px; max-height: 60vh; overflow: auto; padding: 8px; background: var(--bg);
+  max-width: min(420px, calc(100vw - 72px)); max-height: 60vh; overflow: auto; padding: 8px; background: var(--bg);
   border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px #0003; }
 .template-tree ul { list-style: none; margin: 4px 0 0; padding: 0; }
 .template-tree ul ul { margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--border); }
 .template-tree summary { cursor: pointer; padding: 3px 4px; font-weight: 600; }
 .template-tree button { width: 100%; text-align: left; border-color: transparent; }
 .template-tree button[aria-current='true'] { background: var(--accent-soft); color: var(--accent); }
-.template-folder { width: 260px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.template-folder { width: 200px; }
 
-/* Pestaña «Base64 a PDF». */
-.base64-page textarea {
-  width: 100%;
-  box-sizing: border-box;
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 12px;
-  resize: vertical;
+/* ---------- Pestaña «Base64 ⇄ PDF» ---------- */
+.base64-mode {
+  margin-bottom: 8px;
 }
 
 .base64-actions {
@@ -755,12 +811,58 @@ main .page-tabs button[aria-pressed='true'] {
 }
 
 .base64-page .pdf-viewer iframe {
-  width: 100%;
   height: 75vh;
 }
 
-.base64-page [aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
+/* ---------- Pantallas estrechas (al final: ganan a las reglas base) ---------- */
+@media (max-width: 900px) {
+  /* minmax(0, …) y no `1fr`: ni la barra ni una línea larga del <pre> ensanchan la columna. */
+  .html-workspace,
+  .fill-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Apilados, nada queda «pegado» ni con scroll propio. */
+  .variable-panel,
+  .fill-result {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .editor-panes.split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 500px) {
+  main {
+    padding: 10px 12px;
+  }
+
+  /* Pestañas en rejilla 2 x 2. */
+  nav.page-tabs button {
+    flex: 1 1 40%;
+  }
+
+  main .page-tabs button {
+    padding: 8px 10px;
+  }
+
+  /* Barra de plantilla: un campo por fila. */
+  .template-picker,
+  .template-folder,
+  .template-name {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .template-picker > summary {
+    max-width: none;
+  }
+
+  .section-actions {
+    justify-content: flex-start;
+  }
 }

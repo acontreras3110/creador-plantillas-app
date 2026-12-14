@@ -677,3 +677,65 @@ la mitad y con el Base64 de una imagen.
 cabecera `%PDF-` y el tamaño antes. La caja muestra solo los primeros 5.000 caracteres: copiar y descargar llevan todo.
 
 🔍 Pruébalo: convierte un PDF, copia el Base64 y pégalo en «Base64 → PDF»: debe salir el mismo documento.
+
+## Repaso de estilos (`index.css`, `compare.css`)
+
+- **Scroll horizontal en móvil**: `grid-template-columns: 1fr` es `minmax(auto, 1fr)`: la columna no baja del
+  ancho mínimo de su contenido. ❌ `1fr` con una barra `nowrap` dentro. ✅ `minmax(0, 1fr)` + `flex-wrap: wrap`.
+- Las reglas de pantallas estrechas van juntas **al final** de `index.css` (900, 700 y 500 px): a igual
+  especificidad gana la última.
+- **Especificidad**: `main input:not(...)` pesa más que `.template-name` o `.form-field input`; lo que esas
+  reglas ponían de `padding`/`font-size` nunca se aplicó (borrado).
+- Variables nuevas: `--warning`, `--warning-border`, `--radius`, `--radius-card`, `--mono`.
+- Dos estilos de selección: **relleno** (`.page-tabs`, solo la navegación principal y la posición de la marca de
+  agua) y **suave** (`.view-tabs`, todas las subpestañas, también las de Comparar y Base64).
+- Campo con error: borde + `box-shadow`, no `outline`, para no tapar el anillo de foco.
+
+🔍 Pruébalo: DevTools → modo dispositivo a 375 px y en consola
+`document.documentElement.scrollWidth <= innerWidth` en cada pestaña.
+
+## Barra de formato (vista Diseño)
+
+Tres piezas: `FormatToolbar.tsx` (pinta y pide), `textFormat.ts` (DOM puro, sin React) y
+`designHistory.ts` (deshacer). `DesignEditor` las une: es el único que toca el iframe.
+
+**Estado de la barra = derivado de la selección.** No se guarda "tamaño elegido": se LEE.
+- `selectionchange` -> `requestAnimationFrame` -> `readFormat` -> `setFormat`.
+- ❌ `setFormat(objetoNuevo)` en cada tecla: React re-renderiza aunque nada cambie.
+- ✅ Updater que devuelve `prev` si es igual: React se salta el render.
+- `null` / `''` = la selección mezcla valores.
+
+**Borrador de un input controlado** (campo de tamaño): `value={draft ?? format.size ?? ''}`. Mientras
+escribes manda `draft`; si no, lo derivado. Sin `useEffect` que copie uno en otro.
+- ❌ Leer `draft` al aplicar: Enter enfoca el documento, el `blur` llega antes del re-render y aplica dos veces.
+- ✅ Además del estado, una ref que se vacía al instante.
+- ❌ Aplicar dentro del `blur`: se pisaba el cursor que acababas de poner con el clic. ✅ `setTimeout`.
+
+**No perder la selección:** botones con `preventDefault` en `mousedown`; los desplegables y campos sí roban
+el foco, así que la última selección vive en una ref.
+
+**DOM propio en vez de `execCommand`** (salvo B/I/U):
+- ❌ `fontSize`/`fontName` crean `<font>`; las listas quedan dentro de `<p>`.
+- ❌ `el.style.x = ...` reescribe todo el atributo. ✅ Se edita el texto de `style`, solo esa propiedad.
+- Un chip es indivisible y su `style` se pierde al guardar: se envuelve en un `<span>`.
+- `setAttribute(nombre)` valida el nombre; para copiar atributos, `setAttributeNode(attr.cloneNode())`.
+- Formato = siempre `<span>` (también sin selección). El `style` de celdas, encabezado y pie es diseño de la
+  plantilla: "Quitar formato" no lo toca (ni el interlineado o la alineación del bloque).
+- Quitar viñetas: los bloques del `<li>` salen tal cual y solo el texto suelto va a un `<p>`; al partir, el
+  `id` se queda en la primera parte y la numeración sigue (`start`).
+- `try/finally` en `runAction`: un fallo a medias igual se sincroniza y se puede deshacer.
+- Un envoltorio no cruza `{{#each}}`/`{{#if}}`, celdas ni bloques. Si no se puede, no se toca nada.
+
+**Deshacer:** el Ctrl+Z nativo no conoce los cambios hechos a mano. Se guardan copias del `<body>`
+(`cloneNode`) y el cursor como ruta de hijos; escribir seguido (500 ms) es un solo paso. Máximo 100.
+- Dos cursores por paso: antes del cambio (deshacer) y después (rehacer). Se anota en `beforeinput`.
+  ❌ Sin él, el cursor caía suelto en `<body>` y lo tecleado salía en el PDF fuera de la hoja.
+- Selector de color: `onChange` de React es el evento `input` (uno por cada tono al arrastrar). ✅ El paso de
+  deshacer se cierra con el `change` NATIVO (o `blur`, o la siguiente acción), escuchado con `addEventListener`.
+
+**Handlebars en una etiqueta** (`<p {{#if x}}class="a"{{/if}}>`): el parser lo lee como atributos sueltos y al
+guardar quedaba roto. `designDoc.ts` lo codifica en `data-hb-attrs` y lo repone al serializar.
+
+🔍 Pruébalo: predice el HTML (vista Dividido) al cambiar el tamaño de una palabra dos veces: ¿cuántos
+`<span>` hay? Con React Profiler, escribe y mira si `FormatToolbar` se renderiza en cada tecla. Selecciona
+dos celdas de la tabla, cambia el color y deshaz.

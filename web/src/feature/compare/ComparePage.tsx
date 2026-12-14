@@ -101,7 +101,7 @@ export function ComparePage() {
       {run.status === 'done' && (
         <>
           <Summary result={run.result} />
-          <nav className="page-tabs" aria-label="Vista de la comparación">
+          <nav className="view-tabs compare-tabs" aria-label="Vista de la comparación">
             {(
               [
                 ['text', 'Texto'],
