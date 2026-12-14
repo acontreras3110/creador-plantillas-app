@@ -11,12 +11,14 @@
 //
 // Se muestra aunque el formulario tenga errores: observa los valores "en crudo", no los
 // validados (la API de /render no exige los obligatorios).
-import { useState } from 'react'
 import { useWatch, type Control } from 'react-hook-form'
 import { PAGE_SIZES, readPageSize } from '../html-template/pageSize'
+import { useSheetZoom } from '../html-template/useSheetZoom'
+import { ZoomSelect } from '../html-template/ZoomSelect'
 import { useTemplatePreview } from '../templates/queries'
 import type { FormValues } from './formModel'
 import { useDebouncedValue } from './useDebouncedValue'
+import { Icon } from '../../lib/Icon'
 
 const ZOOM_OPTIONS = [0.5, 0.6, 0.75, 1]
 
@@ -28,8 +30,6 @@ type LivePreviewProps = {
 }
 
 export function LivePreview({ control, templateId, updatedAt, visible }: LivePreviewProps) {
-  const [zoom, setZoom] = useState(0.5)
-
   // Suscripción a TODO el formulario: teclas, «Limpiar», añadir y quitar filas.
   const values = useWatch({ control })
   // A string AQUÍ, durante el render:
@@ -39,6 +39,8 @@ export function LivePreview({ control, templateId, updatedAt, visible }: LivePre
   const debounced = useDebouncedValue(snapshot, 400)
 
   const preview = useTemplatePreview(templateId, updatedAt, debounced, visible)
+  const paper = PAGE_SIZES[readPageSize(preview.data?.html ?? '')]
+  const { zoom, setZoom, scale, deskRef } = useSheetZoom('fill', 0.5, paper.width)
 
   // DERIVADO: o aún no pasó la pausa, o la petición está viajando.
   const updating = snapshot !== debounced || preview.isFetching
@@ -48,23 +50,14 @@ export function LivePreview({ control, templateId, updatedAt, visible }: LivePre
       <div className="preview-toolbar">
         {/* role="status": los lectores de pantalla anuncian el cambio sin robar el foco. */}
         <span className="muted" role="status">
-          {updating ? 'actualizando…' : preview.isSuccess ? 'al día' : ''}
+          {updating ? 'Actualizando…' : preview.isSuccess ? 'Vista previa actualizada' : ''}
         </span>
-        <label>
-          Zoom{' '}
-          <select value={zoom} onChange={(e) => setZoom(Number(e.target.value))}>
-            {ZOOM_OPTIONS.map((z) => (
-              <option key={z} value={z}>
-                {Math.round(z * 100)}%
-              </option>
-            ))}
-          </select>
-        </label>
+        <ZoomSelect value={zoom} options={ZOOM_OPTIONS} onChange={setZoom} />
       </div>
 
       {preview.isError && (
         <p className="error">
-          ⚠️ No se pudo generar la vista previa: {preview.error.message}{' '}
+          <Icon name="warning" /> No se pudo generar la vista previa: {preview.error.message}{' '}
           <button type="button" onClick={() => void preview.refetch()}>
             Reintentar
           </button>
@@ -73,8 +66,8 @@ export function LivePreview({ control, templateId, updatedAt, visible }: LivePre
       {preview.isPending && <p className="muted">Cargando vista previa…</p>}
 
       {preview.data && (
-        <div className="preview-desk">
-          <div className="preview-sheet" style={{ zoom, width: PAGE_SIZES[readPageSize(preview.data.html)].width }}>
+        <div className="preview-desk" ref={deskRef}>
+          <div className="preview-sheet" style={{ zoom: scale, width: paper.width }}>
             {/*
               sandbox="" = el máximo aislamiento: sin scripts, sin formularios y sin acceso a
               nuestra página (origen opaco). El HTML ya viene saneado: es una segunda barrera.
@@ -87,7 +80,7 @@ export function LivePreview({ control, templateId, updatedAt, visible }: LivePre
               title="Vista previa con tus datos"
               sandbox=""
               srcDoc={preview.data.html}
-              style={{ height: `calc((100vh - 230px) / ${zoom})` }}
+              style={{ height: `calc((100vh - 230px) / ${scale})` }}
             />
           </div>
         </div>

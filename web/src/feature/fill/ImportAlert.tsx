@@ -13,6 +13,7 @@ import { useEffect } from 'react'
 import { useWatch, type Control } from 'react-hook-form'
 import type { FormField, FormValues } from './formModel'
 import { pendingImport, type ImportProblem } from './jsonImport'
+import { Icon } from '../../lib/Icon'
 
 const MAX_LINES = 30
 
@@ -39,11 +40,11 @@ export function ImportAlert({ control, fields, problems, onClose }: ImportAlertP
 
   return (
     <div className="result-notice import-alert" role="status">
-      <button type="button" className="import-alert-close" onClick={onClose} title="Cerrar aviso">
-        ✕
+      <button type="button" className="import-alert-close" onClick={onClose} title="Cerrar aviso" aria-label="Cerrar aviso">
+        <Icon name="close" />
       </button>
-      {pending.missing.length > 0 && <Lines title="⚠️ Faltan datos obligatorios" lines={pending.missing} />}
-      {pending.problems.length > 0 && <Lines title="⚠️ Problemas en el JSON" lines={pending.problems} />}
+      {pending.missing.length > 0 && <Lines title="Faltan datos obligatorios" lines={pending.missing} />}
+      {pending.problems.length > 0 && <Lines title="Problemas en el JSON" lines={pending.problems} />}
     </div>
   )
 }
@@ -52,7 +53,7 @@ function Lines({ title, lines }: { title: string; lines: string[] }) {
   return (
     <>
       <strong>
-        {title} ({lines.length})
+        <Icon name="warning" /> {title} ({lines.length})
       </strong>
       <ul>
         {lines.slice(0, MAX_LINES).map((line, i) => (

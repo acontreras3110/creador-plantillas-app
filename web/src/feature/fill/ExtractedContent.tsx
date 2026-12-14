@@ -8,6 +8,7 @@
 import { CopyButton } from './CopyButton'
 import type { ExtractFormat } from './extractFormats'
 import { useObjectUrl } from './useObjectUrl'
+import { Icon } from '../../lib/Icon'
 
 type ExtractedContentProps = {
   format: ExtractFormat
@@ -35,7 +36,7 @@ function ContentView({ format, content, filename }: { format: ExtractFormat; con
         <CopyButton text={content} label="Copiar">
           {url && (
             <a href={url} download={filename} className="download">
-              ⬇ Descargar {filename}
+              <Icon name="download" /> Descargar {filename}
             </a>
           )}
         </CopyButton>

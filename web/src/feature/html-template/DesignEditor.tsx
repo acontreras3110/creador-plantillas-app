@@ -42,6 +42,9 @@ import {
   setBlockTag,
   toggleList,
 } from './textFormat'
+import { useSheetZoom } from './useSheetZoom'
+import { ZoomSelect } from './ZoomSelect'
+import { Icon } from '../../lib/Icon'
 
 // Lo que el padre puede pedirle a este componente (vía ref).
 export type DesignEditorHandle = {
@@ -92,7 +95,6 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   const fullDocumentRef = useRef(isFullDocument(html)) // del documento que hay en el iframe
   const syncTimerRef = useRef<number | undefined>(undefined) // definido = sincronización pendiente
   const queuedRef = useRef<string[]>([]) // inserciones pedidas con el iframe viejo
-  const [zoom, setZoom] = useState(0.75)
   const [height, setHeight] = useState(1056)
   const [format, setFormat] = useState(EMPTY_FORMAT)
   // Refs (no estado): son datos del documento del iframe que no se pintan.
@@ -155,6 +157,7 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   )
 
   const paper = PAGE_SIZES[readPageSize(html)] // DERIVADO: ancho y alto mínimo de la hoja
+  const { zoom, setZoom, scale, deskRef } = useSheetZoom('design', 0.75, paper.width)
   const srcDoc = useMemo(() => {
     const design = toDesignHtml(loaded.html)
     return design.includes('</head>') ? design.replace('</head>', `${DESIGN_CSS}</head>`) : DESIGN_CSS + design
@@ -509,16 +512,6 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
     <div className="preview design-editor">
       <div className="preview-toolbar design-toolbar">
         <FormatToolbar format={format} onAction={runAction} getRange={currentRange} />
-        <label>
-          Zoom{' '}
-          <select value={zoom} onChange={(e) => setZoom(Number(e.target.value))}>
-            {ZOOM_OPTIONS.map((z) => (
-              <option key={z} value={z}>
-                {Math.round(z * 100)}%
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
 
       {imageWidth !== null && (
@@ -537,8 +530,12 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
           <button type="button" onClick={() => placeImage('left')}>Izquierda</button>
           <button type="button" onClick={() => placeImage('center')}>Centro</button>
           <button type="button" onClick={() => placeImage('right')}>Derecha</button>
-          <button type="button" onClick={() => placeImage(-1)}>↑ Subir</button>
-          <button type="button" onClick={() => placeImage(1)}>↓ Bajar</button>
+          <button type="button" onClick={() => placeImage(-1)}>
+            <Icon name="arrowUp" /> Subir
+          </button>
+          <button type="button" onClick={() => placeImage(1)}>
+            <Icon name="arrowDown" /> Bajar
+          </button>
           <span className="toolbar-sep" />
           <button type="button" onClick={removeImage}>
             Quitar imagen
@@ -546,20 +543,24 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
         </div>
       )}
 
-      <div className="preview-desk">
-        <div className="preview-sheet" style={{ zoom, width: paper.width }}>
-          {/* Sin "allow-scripts": los <script> de la plantilla no corren. allow-same-origin:
-              necesario para que NOSOTROS (el padre) podamos editar y leer su documento. */}
-          <iframe
-            key={loaded.version}
-            ref={iframeRef}
-            title="Documento editable. Tab aplica sangría; para salir: Esc y luego Tab"
-            sandbox="allow-same-origin"
-            srcDoc={srcDoc}
-            onLoad={handleLoad}
-            style={{ height, minHeight: paper.height }}
-          />
+      {/* El Zoom flota sobre la mesa: así la barra de formato cabe en una fila. */}
+      <div className="desk-frame">
+        <div className="preview-desk" ref={deskRef}>
+          <div className="preview-sheet" style={{ zoom: scale, width: paper.width }}>
+            {/* Sin "allow-scripts": los <script> de la plantilla no corren. allow-same-origin:
+                necesario para que NOSOTROS (el padre) podamos editar y leer su documento. */}
+            <iframe
+              key={loaded.version}
+              ref={iframeRef}
+              title="Documento editable. Tab aplica sangría; para salir: Esc y luego Tab"
+              sandbox="allow-same-origin"
+              srcDoc={srcDoc}
+              onLoad={handleLoad}
+              style={{ height, minHeight: paper.height }}
+            />
+          </div>
         </div>
+        <ZoomSelect value={zoom} options={ZOOM_OPTIONS} onChange={setZoom} />
       </div>
     </div>
   )

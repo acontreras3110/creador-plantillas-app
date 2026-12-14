@@ -9,6 +9,7 @@ import { CopyButton } from '../fill/CopyButton'
 import { useObjectUrl } from '../fill/useObjectUrl'
 import { documentName } from './documentName'
 import { MAX_CHARS } from './parseBase64Pdf'
+import { Icon } from '../../lib/Icon'
 
 // Base64 ocupa 4 caracteres por cada 3 bytes: el mismo tope que al convertir en sentido contrario,
 // así lo que sale de aquí siempre se puede pegar allí.
@@ -47,7 +48,7 @@ function Output({ base64, filename }: Result) {
         <CopyButton text={base64} label="Copiar Base64">
           {url && (
             <a href={url} download={`${filename}.txt`} className="download">
-              ⬇ Descargar .txt
+              <Icon name="download" /> Descargar .txt
             </a>
           )}
         </CopyButton>
@@ -86,7 +87,7 @@ export function PdfToBase64() {
       <FilePicker label="PDF" file={file} disabled={false} onChange={(next) => void choose(next)} />
       {error && (
         <p className="error" role="alert">
-          ⚠️ {error}
+          <Icon name="warning" /> {error}
         </p>
       )}
       {result && <Output {...result} />}

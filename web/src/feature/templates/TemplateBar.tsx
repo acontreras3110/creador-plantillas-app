@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react'
 import { allPaths, buildTree, toText } from './folders'
 import { useTemplates } from './queries'
 import { TemplatePicker } from './TemplatePicker'
+import { Icon } from '../../lib/Icon'
 
 type TemplateBarProps = {
   templateId: number | null // null = nueva (aún no existe en la API)
@@ -77,19 +78,19 @@ export function TemplateBar({
   const hint =
     destination === 'local'
       ? localPath
-        ? `💻 Archivo local: ${localPath} · «Guardar» escribe en ese archivo`
-        : `💻 «${action}» crea un archivo en la carpeta${templateId === null ? '' : '; la plantilla de la base no cambia'}`
+        ? `Archivo local: ${localPath} · «Guardar» escribe en ese archivo`
+        : `«${action}» crea un archivo en la carpeta${templateId === null ? '' : '; la plantilla de la base no cambia'}`
       : localPath
-        ? '🗄️ «Subir» crea una plantilla nueva en la base de datos; el archivo no cambia'
+        ? '«Subir» crea una plantilla nueva en la base de datos; el archivo no cambia'
         : templateId === null
-          ? '🆕 Documento nuevo · «Crear» lo guarda en la base de datos'
-          : '🗄️ Base de datos · «Guardar» actualiza la plantilla guardada'
+          ? 'Documento nuevo · «Crear» lo guarda en la base de datos'
+          : 'Base de datos · «Guardar» actualiza la plantilla guardada'
 
   // Plegada queda UNA fila: destino, nombre, estado y el botón. Los errores, siempre visibles.
   return (
     <div className="template-bar">
       <button type="button" aria-expanded={open} onClick={toggle} title="Abrir plantillas y archivos, sección y carpeta">
-        📂 Abrir {open ? '▾' : '▸'}
+        <Icon name="folder" /> Abrir <Icon name={open ? 'chevronDown' : 'chevronRight'} />
       </button>
       <select
         aria-label="Dónde guardar"
@@ -97,9 +98,9 @@ export function TemplateBar({
         value={destination}
         onChange={(e) => onDestinationChange(e.target.value as Destination)}
       >
-        <option value="db">🗄️ Base de datos</option>
+        <option value="db">Base de datos</option>
         <option value="local" disabled={!folderSupported}>
-          {folderSupported ? `💻 Carpeta ${folderName ? `«${folderName}»` : 'local'}` : '💻 Carpeta local (solo Chrome/Edge)'}
+          {folderSupported ? `Carpeta ${folderName ? `«${folderName}»` : 'local'}` : 'Carpeta local (solo Chrome/Edge)'}
         </option>
       </select>
       {onFolderRequest && (
@@ -118,25 +119,33 @@ export function TemplateBar({
 
       {/* Estado DERIVADO (nadie hace setIsDirty): se calcula comparando con lo guardado. */}
       <span className={`save-status ${isDirty ? 'dirty' : ''}`}>
-        {isSaving ? 'Guardando…' : isDirty ? '● Sin guardar' : templateId === null && !localPath ? '' : '✓ Guardado'}
+        {isSaving ? (
+          'Guardando…'
+        ) : isDirty ? (
+          'Sin guardar' // el punto lo pone el CSS
+        ) : templateId === null && !localPath ? null : (
+          <>
+            <Icon name="check" /> Guardado
+          </>
+        )}
       </span>
 
       <button type="button" className="primary" onClick={onSave} disabled={!canSave || isSaving}>
         {action}
       </button>
-      {saveError && <span className="error">⚠️ {saveError}</span>}
+      {saveError && <span className="error"><Icon name="warning" /> {saveError}</span>}
 
       {/* hidden y no {open && ...}: la sección local sigue montada (listado y errores intactos). */}
       <div className="bar-extra" hidden={!open}>
       {/* De dónde viene el documento y, por tanto, a dónde va «Guardar». */}
-      <p className={`origin ${destination === 'local' ? 'local' : ''}`}>{hint}</p>
+      <p className={`origin ${destination === 'local' ? 'local' : ''}`}><Icon name={destination === 'local' ? 'laptop' : 'database'} /> {hint}</p>
       <TemplatePicker
         tree={tree}
         current={templates.data?.find((t) => t.id === templateId)}
         disabled={templates.isPending}
         onOpen={onOpen}
       />
-      {templates.isError && <span className="error">⚠️ {templates.error.message}</span>}
+      {templates.isError && <span className="error"><Icon name="warning" /> {templates.error.message}</span>}
 
       {/* <datalist>: sugiere las secciones que ya existen, pero deja escribir una nueva. */}
       <input

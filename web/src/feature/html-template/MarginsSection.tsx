@@ -2,6 +2,7 @@
 // HTML y avisa de cada cambio.
 import { DEFAULT_MARGINS, type Margins } from './margins'
 import { PAGE_SIZES, type PageSize } from './pageSize'
+import { Icon } from '../../lib/Icon'
 
 const SIDES: [keyof Margins, string][] = [['top', 'Arriba'], ['bottom', 'Abajo'], ['left', 'Izquierda'], ['right', 'Derecha']]
 
@@ -15,7 +16,9 @@ type MarginsSectionProps = {
 export function MarginsSection({ pageSize, onPageSizeChange, margins, onChange }: MarginsSectionProps) {
   return (
     <details className="panel-card">
-      <summary>📐 Tamaño y márgenes</summary>
+      <summary>
+        <Icon name="ruler" /> Tamaño y márgenes
+      </summary>
       <div className="variable-form">
         <label>
           Tamaño de la hoja

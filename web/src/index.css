@@ -18,6 +18,7 @@
   --danger-border: #fecdca;
   --warning: #8a6100;
   --warning-border: #c9a400;
+  --success: #067647;
   --radius: 8px;
   --radius-card: 12px;
   --mono: ui-monospace, Consolas, monospace;
@@ -39,6 +40,7 @@
   --danger-soft: #34191a;
   --danger-border: #6b2b2b;
   --warning: #e5a50a;
+  --success: #75e0a7;
 }
 
 body {
@@ -48,7 +50,7 @@ body {
 
 main {
   margin: 0 auto;
-  padding: 14px 20px;
+  padding: 8px 20px 14px;
   accent-color: var(--accent); /* range, checkbox y progress */
 }
 
@@ -132,17 +134,44 @@ main :is(input, select, textarea, button, summary, a, pre):focus-visible {
   color: var(--muted);
 }
 
-/* ---------- Cabecera ---------- */
+/* ---------- Iconos (lib/Icon.tsx) ---------- */
+.icon {
+  flex-shrink: 0;
+  vertical-align: -0.22em;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Cabecera: título, pestañas, API y tema en una fila ---------- */
 .app-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 8px 16px;
   margin-bottom: 8px;
 }
 
 .app-header h1 {
   margin: 0;
-  margin-right: auto;
+  font-size: 1.3rem;
+}
+
+.header-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.api-ok {
+  color: var(--success);
 }
 
 .api-status {
@@ -158,16 +187,21 @@ main :is(input, select, textarea, button, summary, a, pre):focus-visible {
   align-items: start;
 }
 
+.editor-area {
+  min-width: 0;
+}
+
 .section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .section-actions {
+  margin-left: auto;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -179,6 +213,50 @@ main :is(input, select, textarea, button, summary, a, pre):focus-visible {
   max-width: 320px;
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+/* ---------- Menú «Insertar / Importar» ---------- */
+.insert-menu {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Cerrado: la caja «no existe» (diálogos y avisos siguen vivos) y se ocultan sus botones,
+   menos el que está trabajando («Importando…»). */
+.insert-list:not(.open) {
+  display: contents;
+}
+
+.insert-list:not(.open) > button:not([aria-busy='true']) {
+  display: none;
+}
+
+.insert-list.open {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  min-width: 100%;
+  padding: 6px;
+  box-sizing: border-box;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 10px 30px #0003;
+}
+
+main .insert-list.open > button {
+  text-align: left;
+  border-color: transparent;
 }
 
 /* Pestañas de vista y botones de formato comparten estilo */
@@ -270,19 +348,28 @@ main .design-format button[aria-pressed='true'] {
   font-size: 0.9rem;
 }
 
-/* El Zoom no se parte ni queda suelto: si baja de línea, se va a la derecha. */
-.preview-toolbar > label {
+.zoom-select {
   margin-left: auto;
   white-space: nowrap;
 }
 
+/* ---------- Barra de formato: grupos separados, botones sin borde ---------- */
+.design-toolbar {
+  margin-bottom: 6px;
+}
+
 .design-format {
-  flex: 1 1 420px; /* ocupa lo que deja el Zoom; si no cabe, el Zoom baja */
+  flex: 1 1 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 3px 0;
   min-width: 0;
+  padding: 3px;
+  box-sizing: border-box;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
 }
 
 /* Cada grupo baja de línea entero (y dentro, si no cabe, también se parte). */
@@ -290,18 +377,45 @@ main .design-format button[aria-pressed='true'] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px;
+  gap: 1px;
+}
+
+.format-group + .format-group::before {
+  content: '';
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.format-stepper {
+  display: flex;
+  align-items: center;
 }
 
 /* `main input/select:not(...)` pesa más: se repite `main` para ajustar alto y relleno. */
 main .design-format select,
 main .design-format input.format-size {
-  padding: 5px 6px;
-  font-size: 0.85rem;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 3px 4px;
+  font-size: 0.82rem;
+}
+
+main .design-format .format-block {
+  width: 6.2rem;
+}
+
+main .design-format .format-font {
+  width: 7.8rem;
+}
+
+main .design-format .format-line {
+  width: 7rem;
 }
 
 main .design-format input.format-size {
-  width: 3.6em;
+  width: 4.6em;
   text-align: center;
   appearance: textfield; /* sin flechas: ya están − y + */
 }
@@ -311,15 +425,24 @@ main .design-format input.format-size {
 }
 
 main .design-format input.format-color {
-  width: 34px;
-  height: 33px;
+  width: 28px;
+  height: 30px;
   padding: 3px;
+  border-color: transparent;
   cursor: pointer;
 }
 
 main .design-format button {
-  min-width: 34px;
-  padding-inline: 8px;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 30px;
+  padding: 0 4px;
+  font-size: 0.95rem;
+  border-color: transparent;
+  background: transparent;
 }
 
 .toolbar-sep {
@@ -328,10 +451,34 @@ main .design-format button {
   background: var(--border);
 }
 
+/* El Zoom del editor, en la esquina de la mesa. */
+.desk-frame {
+  position: relative;
+}
+
+.desk-frame > .zoom-select {
+  position: absolute;
+  right: 22px; /* deja libre la barra de scroll */
+  bottom: 10px;
+  padding: 3px 4px 3px 10px;
+  font-size: 0.82rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 10px #0002;
+}
+
+main .desk-frame > .zoom-select select {
+  padding: 2px 4px;
+  font-size: 0.82rem;
+  border-color: transparent;
+}
+
 /* La "mesa": gris, con scroll (la hoja puede ser más alta/ancha que el hueco). */
 .preview-desk {
-  height: calc(100vh - 230px);
+  height: calc(100vh - 210px);
   overflow: auto;
+  scrollbar-gutter: stable; /* con «Ajustar», que la barra no cambie el ancho (y el zoom) en bucle */
   padding: 16px;
   background: var(--desk);
   border: 1px solid var(--border);
@@ -441,18 +588,70 @@ main .variable-insert {
   opacity: 0.7;
 }
 
+/* Interruptor obligatoria / opcional: discreto (sin rojo, que parecía un error). */
 main .variable-required {
-  width: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 80px;
   padding: 4px;
-  border-radius: 99px;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--muted);
+  border-color: transparent;
+  background: transparent;
 }
 
-main .variable-required[aria-pressed='true'] {
-  color: var(--danger);
-  border-color: var(--danger-border);
-  background: var(--danger-soft);
+main .variable-required[aria-checked='true'] {
+  color: inherit;
+}
+
+.switch-track {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--muted);
+  border-radius: 99px;
+}
+
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: translate 0.15s;
+}
+
+[aria-checked='true'] > .switch-track {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+[aria-checked='true'] > .switch-track::after {
+  translate: 12px 0;
+  background: var(--card);
+}
+
+/* Grupos del panel: «Insertar» y «Página». */
+.panel-group {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.panel-group h2 {
+  margin: 4px 0 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .legend {
@@ -579,8 +778,8 @@ main .variable-required[aria-pressed='true'] {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
-  padding: 10px 12px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
@@ -601,16 +800,63 @@ main .variable-required[aria-pressed='true'] {
   color: var(--warning);
 }
 
+.save-status.dirty::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ---------- Zona de soltar archivos (FilePicker) ---------- */
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 170px;
+  padding: 20px 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  background: var(--card);
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+}
+
+.drop-zone > .icon {
+  width: 34px;
+  height: 34px;
+  color: var(--accent);
+}
+
+.drop-zone:hover,
+.drop-zone:focus-within,
+.drop-zone[data-over='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.drop-zone input[type='file'] {
+  width: min(100%, 290px); /* con el ancho por defecto, Chrome corta «Ningún archivo…» */
+}
+
+.drop-zone[data-filled='true'] {
+  border-style: solid;
+}
+
 /* ---------- Pestañas de página + formulario dinámico (paso 5) ---------- */
 .page-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 12px;
 }
 
 main .page-tabs button {
-  padding: 8px 18px;
+  padding: 6px 14px;
   border-radius: 99px;
 }
 
@@ -631,6 +877,13 @@ main .page-tabs button[aria-pressed='true'] {
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 16px;
   align-items: start;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.utilities {
+  max-width: 960px;
+  margin: 0 auto;
 }
 
 /* El formulario, en su tarjeta. */
@@ -718,8 +971,25 @@ main .page-tabs button[aria-pressed='true'] {
 }
 
 /* ---------- Columna derecha: vista previa en vivo | PDF (paso 7) ---------- */
-.result-tabs {
+/* Seis pestañas en rejilla pareja: 3 + 3, o una fila si la columna da para ello. */
+.fill-result {
+  container-type: inline-size;
+}
+
+.result-tabs.view-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-bottom: 8px;
+}
+
+main .result-tabs button {
+  padding-inline: 4px;
+}
+
+@container (min-width: 600px) {
+  .result-tabs.view-tabs {
+    grid-template-columns: repeat(6, minmax(max-content, 1fr));
+  }
 }
 
 .result-notice {
@@ -879,6 +1149,11 @@ main .page-tabs button[aria-pressed='true'] {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* El documento primero; el panel de variables, debajo. */
+  .variable-panel {
+    order: 1;
+  }
+
   /* Apilados, nada queda «pegado» ni con scroll propio. */
   .variable-panel,
   .fill-result {
@@ -891,6 +1166,53 @@ main .page-tabs button[aria-pressed='true'] {
   .editor-panes.split {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* Barra de formato en UNA fila que se desliza: el scroll es suyo, no de la página.
+     No recorta menús: sus desplegables y el selector de color son nativos. */
+  .design-format {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  .format-group {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+  }
+
+  /* La mesa crece con la hoja (ajustada al ancho) en vez de dejar gris de sobra. */
+  .preview-desk {
+    height: auto;
+    max-height: calc(100vh - 100px);
+    padding: 8px 8px 48px; /* hueco para el Zoom */
+  }
+
+  .desk-frame > .zoom-select {
+    right: 8px;
+  }
+}
+
+/* Dedo o pantalla pequeña: objetivos de 40px. */
+@media (pointer: coarse), (max-width: 700px) {
+  main .design-format button {
+    min-width: 40px;
+    height: 40px;
+  }
+
+  main .design-format select,
+  main .design-format input.format-size,
+  main .design-format input.format-color {
+    height: 40px;
+  }
+
+  main .design-format input.format-color {
+    width: 40px;
+  }
+
+  main .insert-list.open > button {
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 500px) {
@@ -898,13 +1220,41 @@ main .page-tabs button[aria-pressed='true'] {
     padding: 10px 12px;
   }
 
-  /* Pestañas en rejilla 2 x 2. */
+  /* Cabecera en dos filas: título, API y tema; debajo, las tres pestañas. */
+  .app-header {
+    gap: 8px;
+  }
+
+  .app-header .page-tabs {
+    order: 1;
+    flex: 1 1 100%;
+  }
+
   nav.page-tabs button {
-    flex: 1 1 40%;
+    flex: 1 1 auto;
   }
 
   main .page-tabs button {
-    padding: 8px 10px;
+    padding: 9px 6px;
+  }
+
+  .tab-extra {
+    display: none;
+  }
+
+  /* Las cuatro vistas en una fila. */
+  .section-header .view-tabs {
+    flex: 1 1 100%;
+  }
+
+  .section-header .view-tabs button {
+    flex: 1 1 auto;
+  }
+
+  main .section-header .view-tabs button {
+    min-height: 40px;
+    padding-inline: 5px;
+    font-size: 0.8rem;
   }
 
   /* Barra de plantilla: un campo por fila. */
@@ -919,7 +1269,7 @@ main .page-tabs button[aria-pressed='true'] {
     max-width: none;
   }
 
-  .section-actions {
-    justify-content: flex-start;
+  .template-bar .primary {
+    margin-left: auto;
   }
 }

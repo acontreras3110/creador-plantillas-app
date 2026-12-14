@@ -3,11 +3,12 @@
 // 🔑 Leer y reducir la imagen es ASYNC: mientras tanto puedes seguir escribiendo. Por eso este
 //    componente no recibe `html` para modificarlo: entrega el data URL y el padre lo aplica
 //    sobre el HTML de ESE momento (updater funcional).
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { fileToDataUrl, IMAGE_ACCEPT } from './images'
+import { Icon } from '../../lib/Icon'
 
 type ImageButtonProps = {
-  label: string
+  label: ReactNode
   disabled?: boolean
   onPick: (dataUrl: string, fileName: string) => void
 }
@@ -35,11 +36,11 @@ export function ImageButton({ label, disabled = false, onPick }: ImageButtonProp
 
   return (
     <>
-      <button type="button" disabled={disabled || busy} onClick={() => inputRef.current?.click()}>
+      <button type="button" disabled={disabled || busy} aria-busy={busy || undefined} onClick={() => inputRef.current?.click()}>
         {busy ? 'Procesando…' : label}
       </button>
       <input ref={inputRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={handleChange} />
-      {error && <span className="error">⚠️ {error}</span>}
+      {error && <span className="error"><Icon name="warning" /> {error}</span>}
     </>
   )
 }
@@ -53,7 +54,7 @@ export function ExternalImagesWarning({ urls, onReplace }: ExternalImagesWarning
   if (urls.length === 0) return null
   return (
     <div className="image-warning" role="status">
-      <p>⚠️ Estas imágenes no saldrán en el PDF (se genera sin red). Sustitúyelas por el archivo:</p>
+      <p><Icon name="warning" /> Estas imágenes no saldrán en el PDF (se genera sin red). Sustitúyelas por el archivo:</p>
       <ul>
         {urls.map((url) => (
           <li key={url}>

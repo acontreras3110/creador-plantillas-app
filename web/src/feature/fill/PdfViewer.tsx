@@ -7,6 +7,7 @@
 //
 // Crear la URL y revocarla lo hace useObjectUrl (lo comparten el PDF y los .md/.txt/.json).
 import { useObjectUrl } from './useObjectUrl'
+import { Icon } from '../../lib/Icon'
 
 // Fuera del componente: identidad ESTABLE (es dependencia del efecto de useObjectUrl).
 function pdfBlob(base64: string): Blob {
@@ -24,7 +25,7 @@ export function PdfViewer({ base64, filename }: PdfViewerProps) {
   return (
     <div className="pdf-viewer">
       <a href={url} download={filename} className="download">
-        ⬇ Descargar {filename}
+        <Icon name="download" /> Descargar {filename}
       </a>
       <iframe src={url} title={`PDF ${filename}`} />
     </div>

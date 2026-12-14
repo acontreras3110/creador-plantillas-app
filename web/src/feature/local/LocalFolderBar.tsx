@@ -3,6 +3,7 @@
 import { useRef } from 'react'
 import { supportsLocalFolders, type LocalSource } from './localFolder'
 import { useFolderAction, useLocalFiles, useLocalFolder } from './queries'
+import { Icon } from '../../lib/Icon'
 
 type LocalFolderBarProps = {
   current: LocalSource | undefined // archivo abierto en el editor
@@ -21,7 +22,7 @@ export function LocalFolderBar({ current, onOpen, openError }: LocalFolderBarPro
     return (
       <section className="local-bar" aria-label="Carpeta local">
         <span className="muted">
-          💻 Carpeta local: este navegador no permite abrir carpetas (funciona en Chrome y Edge). El resto de la app
+          <Icon name="laptop" /> Carpeta local: este navegador no permite abrir carpetas (funciona en Chrome y Edge). El resto de la app
           sigue igual; para traer un archivo usa «Importar HTML».
         </span>
       </section>
@@ -32,10 +33,12 @@ export function LocalFolderBar({ current, onOpen, openError }: LocalFolderBarPro
 
   return (
     <section className="local-bar" aria-label="Carpeta local">
-      <strong>💻 Carpeta local</strong>
+      <strong>
+        <Icon name="laptop" /> Carpeta local
+      </strong>
       {folder.data ? (
         <span title="El navegador no da la ruta completa de la carpeta, solo su nombre.">
-          📁 {folder.data.handle.name} <span className="muted">(el navegador no muestra la ruta)</span>
+          <Icon name="folder" /> {folder.data.handle.name} <span className="muted">(el navegador no muestra la ruta)</span>
         </span>
       ) : (
         <span className="muted">Abre y guarda .html de una carpeta tuya.</span>
@@ -73,7 +76,7 @@ export function LocalFolderBar({ current, onOpen, openError }: LocalFolderBarPro
                       onOpen({ folder: ready, fileName })
                     }}
                   >
-                    📄 {fileName}
+                    <Icon name="file" /> {fileName}
                   </button>
                 </li>
               ))}
@@ -91,7 +94,7 @@ export function LocalFolderBar({ current, onOpen, openError }: LocalFolderBarPro
       )}
       {error && (
         <span className="error" role="alert">
-          ⚠️ {error}
+          <Icon name="warning" /> {error}
         </span>
       )}
       <p className="muted local-hint">

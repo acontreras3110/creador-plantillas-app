@@ -10,21 +10,6 @@
   margin-bottom: 10px;
 }
 
-.compare-drop {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px;
-  border: 2px dashed var(--border);
-  border-radius: 10px;
-  background: var(--panel);
-}
-
-.compare-drop[data-over='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
 .compare-actions {
   display: flex;
   gap: 8px;

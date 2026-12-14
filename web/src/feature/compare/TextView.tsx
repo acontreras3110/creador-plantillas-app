@@ -3,6 +3,8 @@
 // (React lo escapa). ❌ dangerouslySetInnerHTML.
 import { useState } from 'react'
 import { noTextMessage, type CompareResult } from './comparePdfs'
+import { Icon } from '../../lib/Icon'
+import { plural } from '../../lib/plural'
 
 export function TextView({ result }: { result: CompareResult }) {
   const [onlyChanged, setOnlyChanged] = useState(true)
@@ -12,7 +14,7 @@ export function TextView({ result }: { result: CompareResult }) {
     <section aria-label="Diferencias de texto">
       {(result.noTextA || result.noTextB) && (
         <p className="compare-warn" role="note">
-          ⚠️ {noTextMessage(result)} La vista «Visual» sí funciona.
+          <Icon name="warning" /> {noTextMessage(result)} La vista «Visual» sí funciona.
         </p>
       )}
       <label className="compare-check">
@@ -23,9 +25,10 @@ export function TextView({ result }: { result: CompareResult }) {
       {pages.map((p) => (
         <article key={p.page} className="compare-page">
           <h3>
-            Página {p.page} <span className="muted">· {p.textChanges} diferencia(s)</span>
+            Página {p.page} <span className="muted">· {plural(p.textChanges, 'diferencia')}</span>
           </h3>
-          {p.textGaveUp && <p className="compare-warn">⚠️ Página demasiado distinta: se muestra completa como cambiada.</p>}
+          {p.textGaveUp && <p className="compare-warn">
+              <Icon name="warning" /> Página demasiado distinta: se muestra completa como cambiada.</p>}
           <p className="compare-text">
             {p.segments.map((s, i) =>
               s.type === 'add' ? (

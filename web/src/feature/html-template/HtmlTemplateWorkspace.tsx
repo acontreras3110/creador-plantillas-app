@@ -27,6 +27,7 @@ import { ExternalImagesWarning, ImageButton } from './ImageTools'
 import { findExternalImages, imageTag, MAX_TEMPLATE_CHARS, replaceImageUrl } from './images'
 import { ImportDocumentButton } from './ImportDocumentButton'
 import { ImportHtmlDialog, type ImportMode } from './ImportHtmlDialog'
+import { InsertMenu } from './InsertMenu'
 import { readMargins, writeMargins } from './margins'
 import { readPageSize, writePageSize } from './pageSize'
 import { renderPreview } from './preview'
@@ -40,6 +41,7 @@ import type { TemplateInput } from '../templates/api'
 import { toPath, toText } from '../templates/folders'
 import { useDeleteTemplate, useSaveTemplate } from '../templates/queries'
 import { TemplateBar, type Destination } from '../templates/TemplateBar'
+import { Icon, type IconName } from '../../lib/Icon'
 
 /** Lo que se edita (y se guarda) de una plantilla. Un `Template` de la API también encaja. */
 export type TemplateDraft = TemplateInput
@@ -56,11 +58,11 @@ const requiredMap = (d: TemplateDraft) => Object.fromEntries(d.variables.map((v)
 
 type View = 'design' | 'code' | 'split' | 'preview'
 
-const VIEWS: { value: View; label: string }[] = [
-  { value: 'design', label: '✎ Diseño' },
-  { value: 'code', label: '</> Código' },
-  { value: 'split', label: '◫ Dividido' },
-  { value: 'preview', label: '👁 Vista previa' },
+const VIEWS: { value: View; label: string; icon: IconName }[] = [
+  { value: 'design', label: 'Diseño', icon: 'edit' },
+  { value: 'code', label: 'Código', icon: 'code' },
+  { value: 'split', label: 'Dividido', icon: 'split' },
+  { value: 'preview', label: 'Vista previa', icon: 'eye' },
 ]
 
 // Extensiones de CodeMirror creadas UNA vez (fuera del componente): si se crearan en
@@ -390,29 +392,35 @@ export function HtmlTemplateWorkspace({ templateId, local, initial, onOpen, onOp
             <nav className="view-tabs" aria-label="Vista">
               {VIEWS.map((v) => (
                 <button key={v.value} type="button" aria-pressed={view === v.value} onClick={() => setView(v.value)}>
-                  {v.label}
+                  <Icon name={v.icon} /> {v.label}
                 </button>
               ))}
             </nav>
             <div className="section-actions">
-              <ImageButton
-                label="🖼 Imagen"
-                disabled={view === 'preview'}
-                onPick={(dataUrl, fileName) => handleInsert(imageTag(dataUrl, fileName))}
-              />
-              <ImportDocumentButton
-                onImport={(imported, fileName) => {
-                  replaceHtml(imported)
-                  setName((now) => now || fileName.slice(0, 150))
-                }}
-              />
-              <ImportHtmlDialog
-                onImport={handleImport}
-                hint="El HTML se conserva tal cual (estilos, clases, Handlebars). Los <script> no se ejecutan."
-              />
+              <InsertMenu>
+                <ImageButton
+                  label={
+                    <>
+                      <Icon name="image" /> Imagen
+                    </>
+                  }
+                  disabled={view === 'preview'}
+                  onPick={(dataUrl, fileName) => handleInsert(imageTag(dataUrl, fileName))}
+                />
+                <ImportDocumentButton
+                  onImport={(imported, fileName) => {
+                    replaceHtml(imported)
+                    setName((now) => now || fileName.slice(0, 150))
+                  }}
+                />
+                <ImportHtmlDialog
+                  onImport={handleImport}
+                  hint="El HTML se conserva tal cual (estilos, clases, Handlebars). Los <script> no se ejecutan."
+                />
+              </InsertMenu>
             </div>
           </div>
-          {error && <p className="error code-error">⚠️ {error}</p>}
+          {error && <p className="error code-error"><Icon name="warning" /> {error}</p>}
           <ExternalImagesWarning
             urls={externalImages}
             onReplace={(url, dataUrl) => editHtml((now) => replaceImageUrl(now, url, dataUrl))}

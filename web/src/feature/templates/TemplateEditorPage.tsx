@@ -14,17 +14,20 @@
 //   ❌ {tab === 'edit' ? <Editor/> : <Formulario/>}  -> cambiar de pestaña DESMONTA el otro:
 //      se pierden los cambios sin guardar del editor (y lo escrito en el formulario).
 //   ✅ Ambos montados; el inactivo se oculta con el atributo `hidden`. El estado sigue vivo.
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FillTemplate } from '../fill/FillTemplate'
 import { HtmlTemplateWorkspace, type TemplateDraft } from '../html-template/HtmlTemplateWorkspace'
 import { BLANK_TEMPLATE } from '../html-template/blankTemplate'
 import type { LocalDocument } from '../local/localFolder'
 import { UtilitiesPage } from '../utilities/UtilitiesPage'
 import { useTemplate } from './queries'
+import { Icon } from '../../lib/Icon'
 
 const NEW_DRAFT: TemplateDraft = { name: '', folder: '', html: BLANK_TEMPLATE, variables: [] }
 
-export function TemplateEditorPage() {
+// `headerEnd`: lo que va al final de la cabecera (estado de la API, tema). La cabecera se pinta
+// aquí porque las pestañas comparten su fila y su estado (`tab`) vive en este componente.
+export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
   // Origen del documento: la base (`id`), un archivo (`local`) o ninguno todavía (nueva).
   // ❌ Un id y aparte "el archivo abierto": podían quedar los dos y «Guardar» pisar la plantilla.
   // ✅ Se fijan juntos: un documento local SIEMPRE lleva id null (nunca hace PUT).
@@ -42,30 +45,15 @@ export function TemplateEditorPage() {
     setTab('edit')
   }
 
-  // Estados de la query del detalle. (Con id null la query está deshabilitada: se salta.)
-  if (session.id !== null && template.isPending) {
-    return <p className="muted">Cargando plantilla…</p>
-  }
-  if (session.id !== null && template.isError) {
-    return (
-      <p className="error">
-        ⚠️ No se pudo cargar la plantilla: {template.error.message}{' '}
-        <button type="button" onClick={() => open(null)}>
-          Empezar una nueva
-        </button>
-      </p>
-    )
-  }
-
-  const initial = session.id !== null && template.data ? template.data : (session.local?.draft ?? NEW_DRAFT)
-
   const saved = session.id !== null ? template.data : undefined
 
-  return (
-    <>
+  // Se pinta en TODOS los retornos (cargando, error y normal).
+  const header = (
+    <header className="app-header">
+      <h1>Plantillas</h1>
       <nav className="page-tabs" aria-label="Modo">
         <button type="button" aria-pressed={tab === 'edit'} onClick={() => setTab('edit')}>
-          ✎ Editar plantilla
+          <Icon name="edit" /> Editar<span className="tab-extra"> plantilla</span>
         </button>
         <button
           type="button"
@@ -80,12 +68,44 @@ export function TemplateEditorPage() {
                 : 'Guarda la plantilla para poder rellenarla'
           }
         >
-          📝 Rellenar formulario
+          <Icon name="form" /> Rellenar<span className="tab-extra"> formulario</span>
         </button>
         <button type="button" aria-pressed={tab === 'utils'} onClick={() => setTab('utils')}>
-          🧰 Utilidades
+          <Icon name="tools" /> Utilidades
         </button>
       </nav>
+      <div className="header-end">{headerEnd}</div>
+    </header>
+  )
+
+  // Estados de la query del detalle. (Con id null la query está deshabilitada: se salta.)
+  if (session.id !== null && template.isPending) {
+    return (
+      <>
+        {header}
+        <p className="muted">Cargando plantilla…</p>
+      </>
+    )
+  }
+  if (session.id !== null && template.isError) {
+    return (
+      <>
+        {header}
+        <p className="error">
+          <Icon name="warning" /> No se pudo cargar la plantilla: {template.error.message}{' '}
+          <button type="button" onClick={() => open(null)}>
+            Empezar una nueva
+          </button>
+        </p>
+      </>
+    )
+  }
+
+  const initial = session.id !== null && template.data ? template.data : (session.local?.draft ?? NEW_DRAFT)
+
+  return (
+    <>
+      {header}
 
       <div hidden={tab !== 'edit'}>
         <HtmlTemplateWorkspace

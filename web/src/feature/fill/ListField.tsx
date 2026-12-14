@@ -8,6 +8,7 @@
 import { useFieldArray, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form'
 import { emptyRow, type FormField, type FormValues } from './formModel'
 import { labelFromKey } from '../template/types'
+import { Icon } from '../../lib/Icon'
 
 type ListFieldProps = {
   field: Extract<FormField, { kind: 'list' }>
@@ -30,7 +31,7 @@ export function ListField({ field, control, register, errors }: ListFieldProps) 
   return (
     <fieldset className="list-field">
       <legend>
-        ☰ {field.label} {field.required && <span className="req">*</span>}
+        <Icon name="list" /> {field.label} {field.required && <span className="req">*</span>}
       </legend>
 
       {field.fields.length === 0 && <p className="muted">La lista no usa campos ({'{{this.x}}'}).</p>}
@@ -49,8 +50,8 @@ export function ListField({ field, control, register, errors }: ListFieldProps) 
               </label>
             )
           })}
-          <button type="button" onClick={() => rows.remove(index)} title="Quitar fila">
-            ✕
+          <button type="button" onClick={() => rows.remove(index)} title="Quitar fila" aria-label={`Quitar fila ${index + 1}`}>
+            <Icon name="close" />
           </button>
         </div>
       ))}

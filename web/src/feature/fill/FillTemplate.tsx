@@ -27,6 +27,8 @@ import { LivePreview } from './LivePreview'
 import { PdfViewer } from './PdfViewer'
 import { PostmanRequest } from './PostmanRequest'
 import { useTemplateForm } from './useTemplateForm'
+import { Icon } from '../../lib/Icon'
+import { plural } from '../../lib/plural'
 
 type ResultView = 'preview' | 'pdf' | PdfFormat | 'postman'
 type PdfState = ReturnType<typeof useGeneratePdf>
@@ -83,8 +85,7 @@ function FillSession({ template, fields, pdf, view, onViewChange, active }: Fill
     <div className="fill-layout">
       <section>
         <p className="muted">
-          Formulario generado desde la versión <strong>guardada</strong> de «{template.name}» ({fields.length}{' '}
-          comodines). Los cambios sin guardar del editor no aparecen aquí.
+          Formulario generado desde la versión <strong>guardada</strong> de «{template.name}» ({plural(fields.length, 'variable')}). Los cambios sin guardar del editor no aparecen aquí.
         </p>
         <DynamicForm
           form={form}
@@ -99,10 +100,11 @@ function FillSession({ template, fields, pdf, view, onViewChange, active }: Fill
       <aside className="fill-result">
         <nav className="view-tabs result-tabs" aria-label="Resultado">
           <button type="button" aria-pressed={view === 'preview'} onClick={() => onViewChange('preview')}>
-            👁 Vista previa
+            <Icon name="eye" /> Vista previa
           </button>
           <button type="button" aria-pressed={view === 'pdf'} onClick={() => onViewChange('pdf')}>
-            📄 PDF{pdf.isPending ? ' ⏳' : ''}
+            <Icon name={pdf.isPending ? 'clock' : 'file'} /> PDF
+            {pdf.isPending && <span className="sr-only"> (generando)</span>}
           </button>
           {EXTRACT_FORMATS.map(({ id, label }) => (
             <button key={id} type="button" aria-pressed={view === id} onClick={() => onViewChange(id)}>
@@ -110,19 +112,19 @@ function FillSession({ template, fields, pdf, view, onViewChange, active }: Fill
             </button>
           ))}
           <button type="button" aria-pressed={view === 'postman'} onClick={() => onViewChange('postman')}>
-            📮 Postman
+            Postman
           </button>
         </nav>
 
         {/* Fuera de las pestañas: se ven en cualquiera (tras generar estás en «PDF»). */}
         {outdated && (
           <p className="result-notice" role="status">
-            ⚠️ Este resultado es de una versión anterior de la plantilla: vuelve a generar el PDF.
+            <Icon name="warning" /> Este resultado es de una versión anterior de la plantilla: vuelve a generar el PDF.
           </p>
         )}
         {extractionError && (
           <p className="result-notice" role="alert">
-            ⚠️ {extractionError}. El PDF sí está disponible.
+            <Icon name="warning" /> {extractionError}. El PDF sí está disponible.
           </p>
         )}
 
@@ -160,10 +162,10 @@ function FillSession({ template, fields, pdf, view, onViewChange, active }: Fill
 // Los estados «sin resultado» son los mismos para el PDF y los tres formatos: se escriben una vez.
 // `children` es una función (render prop): solo se llama cuando hay datos, ya tipados.
 function PdfResult({ pdf, children }: { pdf: PdfState; children: (data: PdfOut) => ReactNode }) {
-  if (pdf.isPending) return <p className="muted">⏳ Generando PDF en el servidor…</p>
+  if (pdf.isPending) return <p className="muted"><Icon name="clock" /> Generando PDF en el servidor…</p>
   // Cancelar es una decisión del usuario, no un fallo: mensaje neutro, sin rojo.
   if (pdf.isCancelled) return <p className="muted">Generación cancelada.</p>
-  if (pdf.error) return <p className="error">⚠️ {pdf.error.message}</p>
+  if (pdf.error) return <p className="error"><Icon name="warning" /> {pdf.error.message}</p>
   if (pdf.data) return children(pdf.data)
   return <p className="muted">Rellena el formulario y pulsa «Generar PDF».</p>
 }

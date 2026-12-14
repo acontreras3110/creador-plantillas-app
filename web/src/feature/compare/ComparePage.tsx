@@ -16,6 +16,8 @@ import { SideBySideView } from './SideBySideView'
 import { TextView } from './TextView'
 import { VisualView } from './VisualView'
 import './compare.css'
+import { Icon } from '../../lib/Icon'
+import { plural } from '../../lib/plural'
 
 type Run =
   | { status: 'idle' }
@@ -95,7 +97,7 @@ export function ComparePage() {
       )}
       {run.status === 'error' && (
         <p className="error" role="alert">
-          ⚠️ {run.message}
+          <Icon name="warning" /> {run.message}
         </p>
       )}
       {run.status === 'done' && (
@@ -128,11 +130,11 @@ function Summary({ result }: { result: CompareResult }) {
   return (
     <div className="compare-summary" aria-label="Resumen">
       <p>
-        <strong>{result.textChanges}</strong> diferencia(s) de texto · A: {result.pagesA} pág. · B: {result.pagesB} pág.
+        <strong>{plural(result.textChanges, 'diferencia')}</strong> de texto · A: {result.pagesA} pág. · B: {result.pagesB} pág.
       </p>
       {result.pagesA !== result.pagesB && (
         <p className="compare-warn" role="note">
-          ⚠️ Los PDF tienen distinto número de páginas.
+          <Icon name="warning" /> Los PDF tienen distinto número de páginas.
         </p>
       )}
       <p className="muted">

@@ -19,7 +19,7 @@ export const BLANK_TEMPLATE = `<!DOCTYPE html>
 <div class="page">
   <h1>TÍTULO DEL DOCUMENTO</h1>
   <p>En Santiago, a {{fecha}}, comparece {{cliente-nombre}}, RUT {{cliente-rut}}.</p>
-  <p>Escribe aquí el texto del documento. Inserta comodines desde el panel de la izquierda.</p>
+  <p>Escribe aquí el texto del documento. Inserta variables desde el panel.</p>
   <table>
     <thead><tr><th>Código</th><th>Descripción</th></tr></thead>
     <tbody>

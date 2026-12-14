@@ -4,6 +4,7 @@
 // 🔑 Estado local: solo lo que se está escribiendo. Los errores y "es válido" se DERIVAN.
 import { useState, type FormEvent } from 'react'
 import { columnError, listNameError, listSnippet, type ListDisplay } from './lists'
+import { Icon } from '../../lib/Icon'
 
 type Column = { id: number; name: string } // id estable para `key` (❌ key={index} al quitar columnas)
 
@@ -43,7 +44,9 @@ export function ListForm({ existingKeys, onInsert, disabled = false }: ListFormP
 
   return (
     <details className="panel-card list-form">
-      <summary>📋 Nueva lista</summary>
+      <summary>
+        <Icon name="table" /> Nueva lista
+      </summary>
       <form className="variable-form" onSubmit={handleSubmit}>
         <label>
           Nombre de la lista
@@ -70,7 +73,7 @@ export function ListForm({ existingKeys, onInsert, disabled = false }: ListFormP
                   title="Quitar columna"
                   aria-label={`Quitar columna ${i + 1}`}
                 >
-                  ✕
+                  <Icon name="close" />
                 </button>
               </div>
               {cleanColumns[i] !== '' && columnErrors[i] && <p className="error">{columnErrors[i]}</p>}
@@ -96,7 +99,7 @@ export function ListForm({ existingKeys, onInsert, disabled = false }: ListFormP
         </button>
         {insertError && (
           <p className="error" role="alert">
-            ⚠️ {insertError}
+            <Icon name="warning" /> {insertError}
           </p>
         )}
       </form>

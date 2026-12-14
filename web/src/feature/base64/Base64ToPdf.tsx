@@ -8,6 +8,8 @@ import { useRef, useState } from 'react'
 import { PdfViewer } from '../fill/PdfViewer'
 import { documentName } from './documentName'
 import { MAX_CHARS, parseBase64Pdf, type ParsedPdf } from './parseBase64Pdf'
+import { Icon } from '../../lib/Icon'
+import { FilePicker } from '../compare/FilePicker'
 
 const MAX_SHOWN_CHARS = 100_000
 
@@ -21,12 +23,14 @@ export function Base64ToPdf() {
   const version = useRef(0)
   // Aviso de un archivo grande que se convirtió sin volcarlo en la caja.
   const [loaded, setLoaded] = useState('')
+  const [file, setFile] = useState<File | null>(null) // solo para mostrar cuál se cargó
 
   const change = (value: string) => {
     version.current += 1
     setText(value)
     setResult(null)
     setLoaded('')
+    setFile(null)
   }
 
   // La fecha y hora del nombre se toman al GENERAR (en el evento), no en cada render.
@@ -37,6 +41,7 @@ export function Base64ToPdf() {
 
   const load = async (file: File) => {
     change('')
+    setFile(file)
     const mine = version.current
     // Se mira el tamaño ANTES de leer: leer 500 MB ya congela la pestaña.
     if (file.size > MAX_CHARS) {
@@ -78,24 +83,23 @@ export function Base64ToPdf() {
         <button type="button" disabled={!text && !result} onClick={() => change('')}>
           Limpiar
         </button>
-        <label>
-          o elige un archivo{' '}
-          <input
-            type="file"
-            accept=".txt,.json,.b64,text/plain,application/json"
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = '' // elegir el mismo archivo otra vez vuelve a disparar onChange
-              if (file) void load(file)
-            }}
-          />
-        </label>
       </div>
+
+      <FilePicker
+        label="O carga un archivo con el Base64"
+        hint="Arrastra aquí un .txt o .json, o haz clic para elegirlo"
+        accept=".txt,.json,.b64,text/plain,application/json"
+        file={file}
+        disabled={false}
+        onChange={(next) => {
+          if (next) void load(next)
+        }}
+      />
 
       {loaded && <p className="muted">{loaded}</p>}
       {result && !result.ok && (
         <p className="error" role="alert">
-          ⚠️ {result.error}
+          <Icon name="warning" /> {result.error}
         </p>
       )}
       {result?.ok && <PdfViewer base64={result.base64} filename={result.filename} />}

@@ -784,3 +784,24 @@ mira qué se guardó.
 
 - **Destino ≠ origen:** `destination` es estado aparte; el botón (Crear, Guardar, Subir, Guardar en carpeta) se
   DERIVA de comparar ambos.
+
+## Extra · Interfaz más amable (cabecera, barra, móvil, panel, iconos)
+
+- **Cabecera en una fila:** las pestañas y su estado siguen en `TemplateEditorPage`; `App` le pasa el final de la
+  cabecera como prop (`headerEnd`). ❌ Subir el estado `tab` a `App` solo por el diseño.
+- **Menú «Insertar / Importar»** (`InsertMenu.tsx`): los botones siguen siendo sus componentes, siempre montados.
+  ❌ `{open && children}`: se perderían el archivo en proceso, los avisos y el `<dialog>`. ✅ Cerrado, la caja
+  es `display: contents` y el CSS oculta solo los botones (menos el que tiene `aria-busy`).
+- **Zoom «Ajustar»** (`useSheetZoom.ts`): en estado solo la elección del usuario; el zoom aplicado se DERIVA
+  (`elegido ?? (estrecha ? 'fit' : el de siempre)`). La pantalla (`matchMedia`) entra con
+  `useSyncExternalStore`; el ancho de la mesa, con `ResizeObserver`. La elección se recuerda hasta recargar.
+- **Móvil:** el panel va debajo con `order` (mismo DOM: con teclado se recorre antes que el documento). La barra
+  de formato es una fila con scroll propio; sus desplegables son nativos y no se recortan.
+- **Interruptor obligatoria / opcional:** `role="switch"` + `aria-checked`, con el estado también en texto.
+- **Zona de soltar** (`FilePicker`): toda la caja es la `<label>` del input nativo, que sigue siendo enfocable.
+  ❌ `onDragLeave` sin mirar `relatedTarget`: parpadea al pasar por encima de los hijos.
+- **Iconos** (`lib/Icon.tsx`): un solo juego SVG con `currentColor` y `aria-hidden`; el nombre accesible lo
+  pone el botón. Un `<option>` no admite SVG: va solo el texto.
+
+🔍 Pruébalo: a 375 px elige 100% de zoom, cambia a Código y vuelve: ¿qué zoom queda? Abre «Insertar /
+Importar», elige un archivo inválido y predice dónde aparece el error con el menú ya cerrado.
