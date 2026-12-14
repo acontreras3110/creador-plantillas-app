@@ -1,5 +1,6 @@
 import { z } from "zod";
 import * as S from "./schemas";
+import { DocumentPdfInput, DocumentRenderInput } from "./documents";
 import { PdfInput, RenderInput } from "./render";
 
 const schemas = {
@@ -11,6 +12,8 @@ const schemas = {
   ApiError: S.ApiError,
   RenderInput,
   PdfInput,
+  DocumentRenderInput,
+  DocumentPdfInput,
   PdfOut: S.PdfOut,
   HealthOut: S.HealthOut,
   RenderOut: S.RenderOut,
@@ -29,7 +32,7 @@ export function buildOpenApi() {
     info: { title: "Templates API", version: "0.1.0" },
     components: {
       schemas: Object.fromEntries(
-        Object.entries(schemas).map(([k, s]) => [k, z.toJSONSchema(s, { io: k === "TemplateInput" ? "input" : "output" })]),
+        Object.entries(schemas).map(([k, s]) => [k, z.toJSONSchema(s, { io: k === "TemplateInput" || k.startsWith("Document") ? "input" : "output" })]),
       ),
     },
     paths: {
@@ -37,6 +40,20 @@ export function buildOpenApi() {
         get: {
           tags: ["system"], summary: "Estado: base de datos y Chromium (sin arrancarlo)",
           responses: { "200": ok("HealthOut"), "503": { description: "BD no disponible", content: content("HealthOut") } },
+        },
+      },
+      "/api/documents/render": {
+        post: {
+          tags: ["documents"], summary: "Vista previa de un borrador sin guardarlo (no exige los obligatorios)",
+          requestBody: { required: true, content: content("DocumentRenderInput") },
+          responses: { "200": ok("RenderOut"), "400": err, "413": err, "422": err, "429": err },
+        },
+      },
+      "/api/documents/pdf": {
+        post: {
+          tags: ["documents"], summary: "Generar PDF de un borrador sin guardarlo",
+          requestBody: { required: true, content: content("DocumentPdfInput") },
+          responses: { "200": ok("PdfOut"), "400": err, "422": err, "504": err },
         },
       },
       "/api/templates": {

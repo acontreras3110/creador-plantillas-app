@@ -28,6 +28,8 @@ import { createHistory, type DesignHistory } from './designHistory'
 import { FormatToolbar, type FormatAction } from './FormatToolbar'
 import { alignImage, moveImage, type Align } from './imagePosition'
 import { changeIndent } from './indent'
+import { removeLink, setLink } from './link'
+import { LinkDialog, type LinkDialogHandle } from './LinkDialog'
 import { insertPageBreak } from './pageBreak'
 import { contentHeight, PAGE_SIZES, readPageSize } from './pageSize'
 import {
@@ -107,6 +109,7 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   // Imagen elegida con un clic. El nodo (del iframe) va en una ref; el estado guarda solo lo
   // que se PINTA en la barra: su ancho en % (null = no hay imagen elegida).
   const imageRef = useRef<HTMLImageElement | null>(null)
+  const linkRef = useRef<LinkDialogHandle>(null)
   const [imageWidth, setImageWidth] = useState<number | null>(null)
 
   // "Latest ref": los listeners del iframe se registran UNA vez por carga; si leyeran
@@ -392,7 +395,13 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
     // Ctrl+Z / Ctrl+Y (y "Deshacer" del menú contextual) van a NUESTRA pila.
     doc.addEventListener('keydown', (e) => {
       const key = e.key.toLowerCase()
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || (key !== 'z' && key !== 'y')) return
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+      if (key === 'k') {
+        e.preventDefault() // si no, el navegador lo usa para su buscador
+        linkRef.current?.open()
+        return
+      }
+      if (key !== 'z' && key !== 'y') return
       e.preventDefault()
       travel(key === 'y' || e.shiftKey ? 1 : -1)
     })
@@ -420,6 +429,8 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
     // nodeName y no `instanceof`: el iframe tiene sus propios constructores.
     doc.addEventListener('click', (e) => {
       const target = e.target as Element
+      // Editando, un enlace no se sigue (tampoco mientras el iframe está bloqueado por recargar).
+      if (target.closest('a[href], area[href]')) e.preventDefault()
       selectImage(target.nodeName === 'IMG' ? (target as HTMLImageElement) : null)
       const pageBreak = target.closest('[data-page-break]')
       if (pageBreak && !isStale() && window.confirm('¿Quitar este salto de página?')) {
@@ -511,8 +522,9 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   return (
     <div className="preview design-editor">
       <div className="preview-toolbar design-toolbar">
-        <FormatToolbar format={format} onAction={runAction} getRange={currentRange} />
+        <FormatToolbar format={format} onAction={runAction} getRange={currentRange} onLink={() => linkRef.current?.open()} />
       </div>
+      <LinkDialog ref={linkRef} getRange={currentRange} onAction={runAction} />
 
       {imageWidth !== null && (
         <div className="image-size" role="toolbar" aria-label="Tamaño de la imagen">
@@ -596,6 +608,10 @@ function apply(doc: Document, range: Range, action: Exclude<FormatAction, { type
       return changeIndent(doc, range, action.delta)
     case 'clear':
       return clearFormat(doc, range)
+    case 'link':
+      return setLink(doc, range, action.url, action.label)
+    case 'unlink':
+      return removeLink(doc, range)
   }
 }
 

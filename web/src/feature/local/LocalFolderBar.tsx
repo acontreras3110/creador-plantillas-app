@@ -98,7 +98,10 @@ export function LocalFolderBar({ current, onOpen, openError }: LocalFolderBarPro
         </span>
       )}
       <p className="muted local-hint">
-        Para rellenar el formulario o generar el PDF, sube antes la plantilla a la base de datos.
+        Un archivo abierto se puede rellenar y convertir en PDF sin subirlo a la base de datos.
+        {current && folder.data && current.folder.id !== folder.data.id && (
+          <> El archivo abierto sigue siendo el de «{current.folder.handle.name}»: «Guardar» escribe allí.</>
+        )}
       </p>
     </section>
   )

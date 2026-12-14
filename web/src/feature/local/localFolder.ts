@@ -14,7 +14,8 @@ export const supportsLocalFolders = () => 'showDirectoryPicker' in window
 /** `id` cambia al elegir carpeta: separa su caché de la anterior (dos pueden llamarse igual). */
 export type LocalFolder = { id: number; handle: FileSystemDirectoryHandle }
 export type LocalSource = { folder: LocalFolder; fileName: string }
-export type LocalDocument = LocalSource & { draft: TemplateInput }
+/** `metaText`: el .plantilla.json tal como se leyó o escribió por última vez (null = no había). */
+export type LocalDocument = LocalSource & { draft: TemplateInput; metaText: string | null }
 
 const MODE = { mode: 'readwrite' } as const
 
@@ -55,6 +56,8 @@ export async function pickFolder() {
 }
 
 export const forgetFolder = () => inStore('readwrite', (store) => store.delete('actual'))
+
+export const queryPermission = (handle: FileSystemDirectoryHandle) => handle.queryPermission(MODE)
 
 /** Pide permiso si falta (también necesita un clic). */
 export async function ensurePermission(handle: FileSystemDirectoryHandle) {
@@ -121,52 +124,69 @@ function parseMeta(text: string | null): Partial<Meta> {
   }
 }
 
+/** Lo que HAY en disco: el .html y, de su .json, lo que se entienda (lo demás, por defecto). */
+function toDraft(fileName: string, html: string, metaText: string | null): TemplateInput {
+  const meta = parseMeta(metaText)
+  return {
+    name: meta.name ?? fileName.replace(/\.html$/i, ''),
+    folder: toPath(meta.folder ?? ''), // "a > b" escrito a mano: si no, nacería «sin guardar»
+    html,
+    variables: meta.variables ?? [],
+  }
+}
+
 export async function openDocument({ folder, fileName }: LocalSource): Promise<LocalDocument> {
   await ensurePermission(folder.handle)
   const html = await readText(folder.handle, fileName)
   if (html === null) throw new Error(`«${fileName}» ya no está en la carpeta.`)
-  const meta = parseMeta(await readText(folder.handle, metaName(fileName)).catch(() => null))
-  return {
-    folder,
-    fileName,
-    draft: {
-      name: meta.name ?? fileName.replace(/\.html$/i, ''),
-      folder: toPath(meta.folder ?? ''), // "a > b" escrito a mano: si no, nacería «sin guardar»
-      html,
-      variables: meta.variables ?? [],
-    },
-  }
+  const metaText = await readText(folder.handle, metaName(fileName)).catch(() => null)
+  return { folder, fileName, metaText, draft: toDraft(fileName, html, metaText) }
 }
 
 export type WriteRequest = LocalSource & {
   draft: TemplateInput
   /** HTML que había al abrir o guardar por última vez; null = debe ser un archivo NUEVO. */
   expected: string | null
+  /** El .json que había entonces (solo cuenta al reescribir un archivo ya abierto). */
+  expectedMeta: string | null
   confirm: (message: string) => boolean
 }
 
-/** Escribe .html + .json. false = el usuario no quiso pisar lo que había. */
-export async function writeDocument({ folder, fileName, draft, expected, confirm }: WriteRequest): Promise<boolean> {
+/**
+ * Escribe .html + .json. null = el usuario no quiso pisar el .html y no se escribió nada.
+ * `saved` = lo que quedó de verdad en disco: si se conservó el .json, su nombre y variables NO son
+ * los del editor y deben seguir «sin guardar».
+ * `metaText` es lo que hay que esperar la próxima vez: lo escrito, o lo de antes si se conservó
+ * el .json (así el siguiente guardado vuelve a preguntar).
+ */
+export async function writeDocument({ folder, fileName, draft, expected, expectedMeta, confirm }: WriteRequest) {
   await ensurePermission(folder.handle)
   const current = await readText(folder.handle, fileName).catch(() => '')
   if (expected === null && current !== null) {
-    if (!confirm(`Ya existe «${fileName}» en la carpeta. ¿Sobrescribirlo?`)) return false
+    if (!confirm(`Ya existe «${fileName}» en la carpeta. ¿Sobrescribirlo?`)) return null
   } else if (expected !== null && current !== null && current !== expected) {
-    if (!confirm(`«${fileName}» cambió en el disco desde que lo abriste. ¿Sobrescribirlo?`)) return false
+    if (!confirm(`«${fileName}» cambió en el disco desde que lo abriste. ¿Sobrescribirlo?`)) return null
   }
-  // Un .json con ese nombre que no sea de esta app tampoco se pisa sin preguntar.
+  // El .json tampoco se pisa sin preguntar si no es de esta app o si cambió fuera de ella.
   const meta = await readText(folder.handle, metaName(fileName)).catch(() => '')
-  const writeMeta =
-    meta === null ||
-    parseMeta(meta).variables !== undefined ||
-    confirm(`Ya existe «${metaName(fileName)}» y no parece de esta app. ¿Sobrescribirlo?`)
+  const question =
+    meta === null
+      ? null
+      : parseMeta(meta).variables === undefined
+        ? `Ya existe «${metaName(fileName)}» y no parece de esta app.`
+        : expected !== null && meta !== expectedMeta
+          ? `«${metaName(fileName)}» (nombre, sección y variables) cambió en el disco desde que lo abriste.`
+          : null
+  const writeMeta = question === null || confirm(`${question} ¿Sobrescribirlo? Si cancelas, se guarda solo el .html.`)
 
   await writeText(folder.handle, fileName, draft.html)
   if (writeMeta) {
     const { name, folder: section, variables } = draft
-    await writeText(folder.handle, metaName(fileName), `${JSON.stringify({ name, folder: section, variables }, null, 2)}\n`)
+    const text = `${JSON.stringify({ name, folder: section, variables }, null, 2)}\n`
+    await writeText(folder.handle, metaName(fileName), text)
+    return { metaText: text, saved: draft }
   }
-  return true
+  return { metaText: expectedMeta, saved: toDraft(fileName, draft.html, meta) }
 }
 
 /** "Póliza: hogar" -> "Póliza hogar.html". Sin separadores: nunca sale de la carpeta. */

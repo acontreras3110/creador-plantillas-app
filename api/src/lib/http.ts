@@ -27,10 +27,35 @@ export function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S
   return r.data;
 }
 
+/**
+ * Tope del cuerpo. Coincide con lo que Next guarda cuando hay `proxy` (10 MB): más allá lo
+ * recorta, así que se rechaza con un mensaje claro. Caben 3 MB de HTML con acentos y escapes.
+ */
+export const MAX_BODY_BYTES = 10 * 1024 * 1024;
+
+/** El cuerpo como texto, contando bytes: `content-length` puede faltar o mentir. */
+async function readBody(req: Request): Promise<string> {
+  const tooBig = () => new HttpError(413, "La petición es demasiado grande (máx. 10 MB)", "cuerpo_grande");
+  if (Number(req.headers.get("content-length")) > MAX_BODY_BYTES) throw tooBig();
+  const reader = req.body?.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) throw tooBig();
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
 export async function body<S extends z.ZodType>(req: Request, schema: S): Promise<z.output<S>> {
+  const text = await readBody(req);
   let raw: unknown;
   try {
-    raw = await req.json();
+    raw = JSON.parse(text);
   } catch {
     throw new HttpError(400, "JSON inválido", "json_invalido");
   }

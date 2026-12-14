@@ -27,10 +27,11 @@ type TemplateBarProps = {
   localPath: string | null // "carpeta/archivo.html" si se abrió de un archivo
   destination: Destination // a dónde va el botón principal
   onDestinationChange: (destination: Destination) => void
-  folderName: string | null // carpeta elegida (aunque falte el permiso)
+  folderName: string | null // donde escribe «Guardar»: la del archivo abierto o la elegida
   folderSupported: boolean
   onFolderRequest?: () => void // elegir carpeta o dar permiso, si hace falta
   onSaveAsFile?: () => void // «Guardar como…» de un archivo ya abierto
+  saveAsFolderName: string | null // carpeta elegida ahora: ahí va «Guardar como…»
   localBar: ReactNode // sección «Carpeta local», dentro de la parte plegable
 }
 
@@ -60,6 +61,7 @@ export function TemplateBar({
   folderSupported,
   onFolderRequest,
   onSaveAsFile,
+  saveAsFolderName,
   localBar,
 }: TemplateBarProps) {
   const templates = useTemplates()
@@ -165,7 +167,7 @@ export function TemplateBar({
       </datalist>
       {onSaveAsFile && (
         <button type="button" onClick={onSaveAsFile} disabled={isSaving}>
-          Guardar como…
+          Guardar como en «{saveAsFolderName}»…
         </button>
       )}
       {templateId !== null && (

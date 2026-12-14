@@ -764,6 +764,18 @@ main .variable-required[aria-checked='true'] {
   resize: vertical;
 }
 
+/* ---------- Enlace ---------- */
+.link-dialog {
+  width: min(480px, 90vw);
+}
+
+.link-dialog input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+}
+
 .dialog-actions {
   display: flex;
   flex-wrap: wrap;

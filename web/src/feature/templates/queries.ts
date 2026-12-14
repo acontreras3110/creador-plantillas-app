@@ -14,23 +14,27 @@ import { useEffect, useRef } from 'react'
 import {
   createTemplate,
   deleteTemplate,
+  generateDocumentPdf,
   generatePdf,
   getTemplate,
   listTemplates,
+  renderDocument,
   renderTemplate,
   updateTemplate,
   type Template,
   type RenderInput,
   type TemplateInput,
 } from './api'
+import type { FillSource } from '../fill/fillSource'
 
 export const templateKeys = {
   all: ['templates'] as const,
   list: () => [...templateKeys.all, 'list'] as const,
   detail: (id: number) => [...templateKeys.all, 'detail', id] as const,
   // 🔑 La key lleva TODO lo que cambia el resultado: plantilla, versión y datos.
-  preview: (id: number, updatedAt: string, dataJson: string) =>
-    [...templateKeys.all, 'preview', id, updatedAt, dataJson] as const,
+  // Archivo local: sin id; la versión (única por apertura y guardado) ya identifica su contenido.
+  preview: (id: number | null, version: string, dataJson: string) =>
+    [...templateKeys.all, 'preview', id ?? 'local', version, dataJson] as const,
 }
 
 export function useTemplates() {
@@ -93,10 +97,13 @@ export function useDeleteTemplate() {
  *
  * `dataJson` = los datos del formulario serializados (string: fácil de comparar y "debouncear").
  */
-export function useTemplatePreview(id: number, updatedAt: string, dataJson: string, enabled: boolean) {
+export function useTemplatePreview(source: FillSource, dataJson: string, enabled: boolean) {
   return useQuery({
-    queryKey: templateKeys.preview(id, updatedAt, dataJson),
-    queryFn: ({ signal }) => renderTemplate(id, JSON.parse(dataJson) as RenderInput['data'], signal),
+    queryKey: templateKeys.preview(source.id, source.version, dataJson),
+    queryFn: ({ signal }) => {
+      const data = JSON.parse(dataJson) as RenderInput['data']
+      return source.id === null ? renderDocument(source, data, signal) : renderTemplate(source.id, data, signal)
+    },
     enabled, // false = la vista previa no se ve: no pedir nada
     // Key nueva = query sin datos. Sin esto, el iframe desaparecería en cada pausa (parpadeo).
     // ✅ Mientras llega la nueva, `data` sigue siendo la anterior (isPlaceholderData = true).
@@ -108,8 +115,8 @@ export function useTemplatePreview(id: number, updatedAt: string, dataJson: stri
   })
 }
 
-// `updatedAt` no viaja a la API: queda en `variables` para saber de qué versión es el resultado.
-type PdfVariables = { id: number; updatedAt: string; data: RenderInput['data']; signal: AbortSignal }
+// `source` queda en `variables`: así se sabe de qué versión es el resultado.
+type PdfVariables = { source: FillSource; data: RenderInput['data']; signal: AbortSignal }
 
 /**
  * Generar PDF: es una MUTACIÓN aunque no cambie datos en el servidor.
@@ -127,7 +134,8 @@ type PdfVariables = { id: number; updatedAt: string; data: RenderInput['data']; 
 export function useGeneratePdf() {
   const controllerRef = useRef<AbortController | null>(null)
   const mutation = useMutation({
-    mutationFn: ({ id, data, signal }: PdfVariables) => generatePdf(id, data, signal),
+    mutationFn: ({ source, data, signal }: PdfVariables) =>
+      source.id === null ? generateDocumentPdf(source, data, signal) : generatePdf(source.id, data, signal),
   })
 
   // Si el componente se desmonta (se abre otra plantilla), la petición ya no le sirve a nadie.
@@ -135,13 +143,13 @@ export function useGeneratePdf() {
   // (se lanzan desde un clic, nunca desde un efecto).
   useEffect(() => () => controllerRef.current?.abort(), [])
 
-  const generate = (id: number, updatedAt: string, data: RenderInput['data']) => {
+  const generate = (source: FillSource, data: RenderInput['data']) => {
     controllerRef.current?.abort() // por si quedara una anterior en vuelo
     const controller = new AbortController()
     controllerRef.current = controller
     // useMutation solo refleja la ÚLTIMA llamada a mutate: aunque la abortada falle después,
     // no pisa el estado de la nueva.
-    mutation.mutate({ id, updatedAt, data, signal: controller.signal })
+    mutation.mutate({ source, data, signal: controller.signal })
   }
 
   const cancel = () => controllerRef.current?.abort()
@@ -158,6 +166,6 @@ export function useGeneratePdf() {
     error: isCancelled ? null : mutation.error,
     data: mutation.data,
     /** Versión de la plantilla con la que se pidió el último PDF. */
-    updatedAt: mutation.variables?.updatedAt,
+    version: mutation.variables?.source.version,
   }
 }

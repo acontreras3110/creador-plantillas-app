@@ -97,7 +97,21 @@ function shift(el: Element, delta: -1 | 1): boolean {
 // ---------- Bloques de texto ----------
 
 // La hoja, el encabezado y el pie no se mueven: se sangra una caja con su contenido.
-const isContainer = (el: Element) => el.matches('body > div, [data-pdf-header], [data-pdf-footer]')
+// Hoja = <div class="page"> o el ÚNICO <div> que envuelve el documento (p. ej. class="hoja").
+// ❌ 'body > div' a secas: en un fragmento, la caja recién creada y los <div> propios pasaban por
+//    hoja (cada Tab anidaba otra caja y Shift+Tab no quitaba la primera).
+function isContainer(el: Element) {
+  if (el.matches('body > div.page, [data-pdf-header], [data-pdf-footer]')) return true
+  // La caja propia, o un <div> ya sangrado, se siguen moviendo ellos.
+  if (!el.matches('body > div:not([data-sangria-caja], [data-sangria])')) return false
+  return [...el.parentElement!.childNodes].every(
+    (node) =>
+      node === el ||
+      node.nodeType === 8 || // comentarios
+      (isText(node) && !node.data.trim()) ||
+      (isElement(node) && node.matches('style, script, title, meta, [data-design-ui], [data-pdf-header], [data-pdf-footer]')),
+  )
+}
 
 function indentBlock(doc: Document, block: Block, delta: -1 | 1): boolean {
   const el = block.el

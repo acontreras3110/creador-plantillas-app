@@ -18,12 +18,15 @@ export type FormatAction =
   | { type: 'lineHeight'; value: string }
   | { type: 'clear' }
   | { type: 'indent'; delta: -1 | 1 }
+  | { type: 'link'; url: string; label: string } // label: texto si no hay selección
+  | { type: 'unlink' }
   | { type: 'pageBreak' }
 
 type FormatToolbarProps = {
   format: FormatState
   onAction: (action: FormatAction, options?: { range?: Range | null; focus?: boolean }) => void
-  getRange: () => Range | null // la selección del iframe AHORA (para el campo de tamaño)
+  getRange: () => Range | null // la selección del iframe AHORA (para el tamaño y los enlaces)
+  onLink: () => void // abre el diálogo de enlace
 }
 
 const BLOCK_OPTIONS: { value: BlockTag; label: string }[] = [
@@ -40,7 +43,7 @@ const ALIGNS: { value: string; label: string; icon: IconName }[] = [
   { value: 'justify', label: 'Justificar', icon: 'alignJustify' },
 ]
 
-export function FormatToolbar({ format, onAction, getRange }: FormatToolbarProps) {
+export function FormatToolbar({ format, onAction, getRange, onLink }: FormatToolbarProps) {
   // Lo que se está ESCRIBIENDO en el tamaño; null = se muestra el de la selección.
   const [draft, setDraft] = useState<string | null>(null)
   // ❌ Leer `draft` al aplicar: Enter devuelve el foco al documento y el blur llega ANTES de
@@ -242,6 +245,9 @@ export function FormatToolbar({ format, onAction, getRange }: FormatToolbarProps
       </div>
 
       <div className="format-group">
+        <FormatButton label="Enlace" title="Crear, editar o quitar un enlace (Ctrl+K)" onClick={onLink}>
+          <Icon name="link" />
+        </FormatButton>
         <FormatButton label="Insertar salto de página" onClick={() => onAction({ type: 'pageBreak' })}>
           <Icon name="pageBreak" />
         </FormatButton>

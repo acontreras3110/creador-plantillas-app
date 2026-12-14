@@ -141,7 +141,7 @@ export function leavesIn(doc: Document, range: Range): Node[] {
 }
 
 /** Parte los textos de los extremos para que las hojas queden exactamente dentro. */
-function splitLeaves(doc: Document, source: Range): Node[] {
+export function splitLeaves(doc: Document, source: Range): Node[] {
   const range = source.cloneRange()
   const startChip = chipOf(range.startContainer)
   if (startChip) range.setStartBefore(startChip)
@@ -175,7 +175,7 @@ function isCovered(el: Element, leaves: Set<Node>): boolean {
 }
 
 /** Sube cada hoja hasta el elemento en línea más externo que quede cubierto, y agrupa hermanos. */
-function runsOf(leaves: Node[]): Node[][] {
+export function runsOf(leaves: Node[]): Node[][] {
   const set = new Set(leaves)
   const units: Node[] = []
   for (const leaf of leaves) {

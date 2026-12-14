@@ -11,11 +11,14 @@
 //
 // Se muestra aunque el formulario tenga errores: observa los valores "en crudo", no los
 // validados (la API de /render no exige los obligatorios).
+import { useMemo } from 'react'
 import { useWatch, type Control } from 'react-hook-form'
+import { inertLinks } from '../html-template/link'
 import { PAGE_SIZES, readPageSize } from '../html-template/pageSize'
 import { useSheetZoom } from '../html-template/useSheetZoom'
 import { ZoomSelect } from '../html-template/ZoomSelect'
 import { useTemplatePreview } from '../templates/queries'
+import type { FillSource } from './fillSource'
 import type { FormValues } from './formModel'
 import { useDebouncedValue } from './useDebouncedValue'
 import { Icon } from '../../lib/Icon'
@@ -24,12 +27,11 @@ const ZOOM_OPTIONS = [0.5, 0.6, 0.75, 1]
 
 type LivePreviewProps = {
   control: Control<FormValues>
-  templateId: number
-  updatedAt: string
+  source: FillSource
   visible: boolean // oculta (otra pestaña) = no gastar peticiones
 }
 
-export function LivePreview({ control, templateId, updatedAt, visible }: LivePreviewProps) {
+export function LivePreview({ control, source, visible }: LivePreviewProps) {
   // Suscripción a TODO el formulario: teclas, «Limpiar», añadir y quitar filas.
   const values = useWatch({ control })
   // A string AQUÍ, durante el render:
@@ -38,9 +40,11 @@ export function LivePreview({ control, templateId, updatedAt, visible }: LivePre
   const snapshot = JSON.stringify(values)
   const debounced = useDebouncedValue(snapshot, 400)
 
-  const preview = useTemplatePreview(templateId, updatedAt, debounced, visible)
+  const preview = useTemplatePreview(source, debounced, visible)
   const paper = PAGE_SIZES[readPageSize(preview.data?.html ?? '')]
   const { zoom, setZoom, scale, deskRef } = useSheetZoom('fill', 0.5, paper.width)
+
+  const srcDoc = useMemo(() => inertLinks(preview.data?.html ?? ''), [preview.data])
 
   // DERIVADO: o aún no pasó la pausa, o la petición está viajando.
   const updating = snapshot !== debounced || preview.isFetching
@@ -79,7 +83,7 @@ export function LivePreview({ control, templateId, updatedAt, visible }: LivePre
             <iframe
               title="Vista previa con tus datos"
               sandbox=""
-              srcDoc={preview.data.html}
+              srcDoc={srcDoc}
               style={{ height: `calc((100vh - 230px) / ${scale})` }}
             />
           </div>

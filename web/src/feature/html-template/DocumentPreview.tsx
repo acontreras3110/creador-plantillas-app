@@ -9,7 +9,8 @@
 // Seguridad: sandbox="allow-same-origin" SIN "allow-scripts" -> los <script> de la
 // plantilla NO se ejecutan. allow-same-origin solo sirve para que nosotros (el padre)
 // podamos leer la altura del contenido y ajustar el iframe.
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { inertLinks } from './link'
 import { contentHeight, PAGE_SIZES, readPageSize } from './pageSize'
 import { useSheetZoom } from './useSheetZoom'
 import { ZoomSelect } from './ZoomSelect'
@@ -24,6 +25,7 @@ export function DocumentPreview({ html }: DocumentPreviewProps) {
   // Altura del documento: solo se conoce cuando el iframe termina de cargar.
   const [height, setHeight] = useState(0)
   const paper = PAGE_SIZES[readPageSize(html)]
+  const srcDoc = useMemo(() => inertLinks(html), [html])
   const { zoom, setZoom, scale, deskRef } = useSheetZoom('preview', 0.6, paper.width)
 
   function handleLoad(e: React.SyntheticEvent<HTMLIFrameElement>) {
@@ -43,7 +45,7 @@ export function DocumentPreview({ html }: DocumentPreviewProps) {
           <iframe
             title="Vista previa del documento"
             sandbox="allow-same-origin"
-            srcDoc={html}
+            srcDoc={srcDoc}
             onLoad={handleLoad}
             style={{ height, minHeight: paper.height }}
           />

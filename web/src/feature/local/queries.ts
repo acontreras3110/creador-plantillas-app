@@ -13,6 +13,7 @@ import {
   listHtmlFiles,
   openDocument,
   pickFolder,
+  queryPermission,
   readFolder,
   supportsLocalFolders,
   writeDocument,
@@ -22,10 +23,24 @@ import {
 const localKeys = {
   folder: ['local', 'folder'] as const,
   files: (id: number) => ['local', 'files', id] as const,
+  permission: (id: number) => ['local', 'permission', id] as const,
 }
 
 export function useLocalFolder() {
   return useQuery({ queryKey: localKeys.folder, queryFn: readFolder, enabled: supportsLocalFolders(), networkMode: 'always' })
+}
+
+/**
+ * Permiso de UNA carpeta: la del documento abierto, que puede no ser ya la elegida.
+ * ❌ Usar el de la carpeta elegida: tras «Cambiar carpeta» se habla de una y se escribe en otra.
+ */
+export function useFolderPermission(folder: LocalFolder | null) {
+  return useQuery({
+    queryKey: localKeys.permission(folder?.id ?? -1),
+    queryFn: () => queryPermission(folder!.handle),
+    enabled: folder !== null,
+    networkMode: 'always',
+  })
 }
 
 export function useLocalFiles(folder: LocalFolder | null) {

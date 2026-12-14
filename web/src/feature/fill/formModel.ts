@@ -26,7 +26,7 @@ export type ListRow = Record<string, string>
 /** Lo que produce el formulario = el objeto de datos que recibirá Handlebars. */
 export type FormValues = Record<string, string | ListRow[]>
 
-export function buildFormFields(template: Template): FormField[] {
+export function buildFormFields(template: Pick<Template, 'html' | 'variables'>): FormField[] {
   const analysis = analyzeTemplate(template.html)
   if (!analysis.ok) return [] // la API ya rechaza Handlebars inválido; por si acaso
   const meta = new Map(template.variables.map((v) => [v.key, v]))

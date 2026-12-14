@@ -785,6 +785,47 @@ mira qué se guardó.
 - **Destino ≠ origen:** `destination` es estado aparte; el botón (Crear, Guardar, Subir, Guardar en carpeta) se
   DERIVA de comparar ambos.
 
+## Rellenar un archivo local (`fill/fillSource.ts`)
+
+- **Una forma común** (`FillSource`: id o null, versión, nombre, html, variables): el formulario no sabe si la
+  plantilla viene de la base o del disco. Solo `useTemplatePreview` y `useGeneratePdf` eligen el endpoint.
+- **Versión sin remontar el editor:** al guardar el archivo, el workspace avisa (`onLocalSaved`) y la sesión
+  sube `rev`. ❌ Subir `n`: es la `key` del editor y perdería vista, cursor y deshacer.
+- **Query key:** `['templates','preview','local', version, datos]`: la versión identifica el contenido sin meter
+  100 KB de HTML en la key.
+- **Permiso de la carpeta del documento:** `useFolderPermission(local.folder)`, no la elegida ahora.
+
+🔍 Pruébalo: abre un archivo, escribe sin guardar y mira «Rellenar». Guarda y predice qué se reinicia: ¿el
+formulario, el PDF ya generado, el cursor del editor? Mira en Network a qué URL va la petición.
+
+## Enlaces (`link.ts`, `LinkDialog.tsx`)
+
+- Misma puerta que el formato: `FormatAction` `link` / `unlink` → DOM del iframe → un paso de deshacer.
+- **Lista blanca de esquemas**, no negra. El servidor vuelve a sanear la salida: un dato `javascript:` en
+  `{{web}}` no llega al PDF.
+- **No romper la estructura:** un `<a>` por tramo seguido de textos y chips; nunca envuelve celdas, viñetas ni
+  comentarios `{{#each}}`. Un enlace tocado a medias se toma entero (sin `<a>` anidados).
+- **Diálogo fuera de la barra:** se abre por ref (`linkRef.current.open()`) desde el botón y desde Ctrl+K; lee
+  la selección en ese evento, no en un efecto.
+- **Vistas previas:** `target="_blank"` + sandbox sin `allow-popups` = el clic no hace nada.
+
+🔍 Pruébalo: selecciona dos celdas y crea un enlace; cuenta los `<a>` en Código. Deshaz una vez.
+
+## Corrección · Sangría en fragmentos
+
+❌ `body > div` como «hoja»: sin `.page`, la caja creada se trataba como hoja y cada Tab anidaba otra.
+✅ Contenedores: `.page`, encabezado, pie y el ÚNICO `<div>` que envuelve el documento (no la caja propia).
+
+## Correcciones · guardar, validar y previsualizar
+
+- **La base de «sin guardar» es el disco**, no lo que se intentó escribir: `writeDocument` devuelve `saved`.
+- **Validar antes de pedir:** `FillSource.problem` explica lo que la API rechazaría con un «Datos inválidos».
+- **HTML no se edita con regex ingenuas:** un `<a` puede estar dentro de un atributo. `inertLinks` usa
+  `DOMParser`; la vista previa usa un marcador de texto y pone el `<mark>` solo fuera de las etiquetas.
+- **CORS no protege al servidor:** un `POST` `text/plain` llega sin preflight; por eso la API exige JSON y Origin.
+
+🔍 Pruébalo: en la consola de otra web lanza un `fetch` `POST` a `:3000` y mira el estado en los logs.
+
 ## Extra · Interfaz más amable (cabecera, barra, móvil, panel, iconos)
 
 - **Cabecera en una fila:** las pestañas y su estado siguen en `TemplateEditorPage`; `App` le pasa el final de la

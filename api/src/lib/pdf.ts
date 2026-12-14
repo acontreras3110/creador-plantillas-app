@@ -2,6 +2,7 @@ import { chromium, type Browser, type BrowserContext } from "playwright";
 import { marginCss, marginTemplate, reservedMargin, splitHeaderFooter } from "./headerFooter";
 import { HttpError } from "./http";
 import { log, outsideRequest } from "./logger";
+import { semaphore } from "./semaphore";
 
 /**
  * HTML -> PDF con Chromium (Playwright).
@@ -50,48 +51,10 @@ function getBrowser(): Promise<Browser> {
   return g.browser;
 }
 
-// Semáforo mínimo: como mucho MAX_CONCURRENT PDFs a la vez; el resto espera en cola.
-const MAX_CONCURRENT = 3;
-let running = 0; // cupos ocupados
-const queue: (() => void)[] = [];
-
-/** Espera en cola a que le TRASPASEN un cupo; si se aborta antes, sale de la cola. */
-function waitTurn(signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const turn = () => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    };
-    // Solo puede saltar mientras `turn` sigue en la cola (`turn` retira este listener).
-    const onAbort = () => {
-      queue.splice(queue.indexOf(turn), 1);
-      reject(signal!.reason);
-    };
-    queue.push(turn);
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
-async function withSlot<T>(fn: (queueMs: number) => Promise<T>, signal?: AbortSignal): Promise<T> {
-  signal?.throwIfAborted();
-  let queueMs = 0;
-  if (running >= MAX_CONCURRENT) {
-    const start = Date.now();
-    log.info("pdf.queue", "PDF en cola", { posicion: queue.length + 1, enCurso: running });
-    await waitTurn(signal);
-    queueMs = Date.now() - start;
-  } else running++;
-  try {
-    signal?.throwIfAborted(); // abortado justo después de recibir el turno
-    return await fn(queueMs);
-  } finally {
-    // El cupo pasa DIRECTO al siguiente (running no baja): así una petición recién llegada
-    // no puede colarse entre que se libera y el que esperaba se reanuda.
-    const next = queue.shift();
-    if (next) next();
-    else running--;
-  }
-}
+// Como mucho 3 PDFs a la vez; el resto espera en cola.
+const withSlot = semaphore(3, {
+  onQueue: (posicion, enCurso) => log.info("pdf.queue", "PDF en cola", { posicion, enCurso }),
+});
 
 const FORMAT = { format: "Letter", printBackground: true, preferCSSPageSize: true } as const;
 

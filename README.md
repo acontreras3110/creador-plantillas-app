@@ -99,7 +99,7 @@ archivo `.txt`/`.json`, para ver y descargar el PDF. También al revés: elige u
 ## Carpeta local
 
 Barra **Carpeta local**, encima de la plantilla: elegir, cambiar u olvidar una carpeta, abrir sus `.html`
-(sin subcarpetas), editarlos y guardarlos en el mismo archivo. No cambia la API.
+(sin subcarpetas), editarlos, guardarlos en el mismo archivo, rellenarlos y generar el PDF.
 
 - Usa la **File System Access API** (`showDirectoryPicker`): **Chrome y Edge**. En Firefox y Safari se avisa y
   el resto de la app funciona igual. El navegador no da la ruta de la carpeta, solo su nombre.
@@ -108,14 +108,20 @@ Barra **Carpeta local**, encima de la plantilla: elegir, cambiar u olvidar una c
   recuerda lo último elegido; uno abierto empieza en su origen.
 - Cambiar el destino lleva el documento al otro sitio: **Subir** crea una plantilla **nueva** en la base (el
   archivo no cambia); **Guardar en carpeta** crea un archivo y pasas a trabajar con él. No se pisa otro archivo,
-  ni uno que haya cambiado en disco, sin confirmar.
+  ni uno que haya cambiado en disco (el `.html` o su `.plantilla.json`), sin confirmar.
+  Si conservas el `.plantilla.json`, se guarda solo el `.html` y tu nombre y obligatorias siguen «sin guardar».
+- Con un archivo abierto, **Guardar** escribe siempre en su carpeta, aunque después elijas otra con **Cambiar
+  carpeta**; **Guardar como en «carpeta»…** va a la elegida ahora.
 - `contrato.html` = el HTML del editor, byte a byte. Nombre, sección y variables (etiqueta, obligatoria) van
   aparte en `contrato.plantilla.json`; sin él, el `.html` se abre igual (todo obligatorio).
 - Solo archivos UTF-8. Editar en la vista **Diseño** reescribe el HTML igual que con una plantilla de la base
   (p. ej. saltos de línea CRLF → LF).
 - El archivo se muestra como el HTML importado: `iframe` sin scripts. No se modifica al abrirlo; el saneado de
   la API se aplica al subirlo.
-- **Rellenar formulario y PDF** necesitan la plantilla en la base de datos.
+- **Rellenar formulario** funciona con el archivo **tal como está guardado**, sin subirlo a la base: el
+  borrador viaja a `/api/documents/*`, que lo sanea y valida como al crear y no lo guarda. La pestaña
+  «Postman» no aparece (su petición necesita el `id` de una plantilla guardada). Si el archivo usa una clave no
+  válida (`{{cliente.nombre}}`, `{{ñ}}`) o más de 200 variables, la pestaña dice cuál sin llamar a la API.
 
 ## Secciones de plantillas
 
@@ -161,6 +167,10 @@ Cada plantilla puede ir en una sección con niveles: `poliza > renovacion > clie
   sublista o subir un nivel (en la primera viñeta se sangra la lista entera). No parte `{{#each}}`/`{{#if}}`.
   Solo se disminuye la sangría puesta con el editor (`data-sangria`): los márgenes propios no se tocan.
   Para salir del documento con el teclado: **Esc** y luego **Tab**.
+- **Enlaces** (`link.ts`, botón de enlace o **Ctrl+K**): con texto seleccionado crea el enlace; con el cursor
+  en uno permite cambiar la URL o quitarlo; sin selección inserta la propia dirección. Solo `http`, `https`,
+  `mailto`, `tel` y comodines (`{{web}}`, `https://x.cl/{{id}}`); `ejemplo.com` pasa a `https://ejemplo.com`.
+  En las vistas previas el clic no navega; en el PDF quedan clicables.
 - **Deshacer / rehacer** (`designHistory.ts`): pila propia de la vista Diseño (botones y Ctrl+Z / Ctrl+Y).
 - **`designDoc.ts`**: el parser HTML del navegador saca el texto `{{#each}}` fuera de una `<table>`
   («foster parenting»). Antes de cargar en el iframe se protegen los comodines y al salir se restauran.
@@ -299,12 +309,18 @@ cd web && npm run gen:api        # regenera src/api/schema.d.ts desde /api/opena
 | DELETE | `/api/templates/:id` | Eliminar |
 | POST | `/api/templates/:id/render` | Vista previa `{ data }` → `{ html }` (no exige obligatorios) |
 | POST | `/api/templates/:id/pdf` | Generar PDF `{ data, formats? }` → `{ filename, pdfBase64, extracted?, extractionError? }` |
+| POST | `/api/documents/render` | Vista previa de un borrador sin guardarlo `{ name, html, variables, data }` → `{ html }` |
+| POST | `/api/documents/pdf` | PDF de un borrador sin guardarlo `{ name, html, variables, data, formats? }` |
 | GET | `/api/openapi.json` | Especificación OpenAPI (contrato) |
 | GET | `/api/docs` | **Swagger UI**: leer y probar la API en el navegador |
 
 - Comodín = expresión Handlebars en el HTML: `{{cliente-nombre}}`, `{{#if x}}`, `{{#each coberturas}}`, `{{#ifEquals medio-pago 1}}`.
 - Variable: `{ key, label, required }` (`required` por defecto `true`). Errores: `{ detail }` (422 si la plantilla
   es inválida o falta un dato obligatorio, 504 si el PDF tarda demasiado, 499 si el cliente cancela).
+- **Quién puede escribir o pedir trabajo** (`POST`/`PUT`/`DELETE`): **403** si llega un `Origin` que no está en
+  `CORS_ORIGINS` ni es el de la propia API; **415** si el cuerpo no es `application/json` (usa
+  `-H "Content-Type: application/json"` con curl). Sin `Origin` (curl, Postman) funciona igual.
+- Límites: cuerpo de hasta 10 MB (**413**); `/api/documents/render` atiende 3 a la vez y encola 20 (**429**).
 - Cada plantilla trae `dataMapping`: el molde de datos para rellenarla, calculado del HTML:
 
 ```json

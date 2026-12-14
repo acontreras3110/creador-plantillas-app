@@ -14,7 +14,8 @@
 //   ❌ {tab === 'edit' ? <Editor/> : <Formulario/>}  -> cambiar de pestaña DESMONTA el otro:
 //      se pierden los cambios sin guardar del editor (y lo escrito en el formulario).
 //   ✅ Ambos montados; el inactivo se oculta con el atributo `hidden`. El estado sigue vivo.
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { databaseSource, localSource } from '../fill/fillSource'
 import { FillTemplate } from '../fill/FillTemplate'
 import { HtmlTemplateWorkspace, type TemplateDraft } from '../html-template/HtmlTemplateWorkspace'
 import { BLANK_TEMPLATE } from '../html-template/blankTemplate'
@@ -31,7 +32,12 @@ export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
   // Origen del documento: la base (`id`), un archivo (`local`) o ninguno todavía (nueva).
   // ❌ Un id y aparte "el archivo abierto": podían quedar los dos y «Guardar» pisar la plantilla.
   // ✅ Se fijan juntos: un documento local SIEMPRE lleva id null (nunca hace PUT).
-  const [session, setSession] = useState<{ id: number | null; n: number; local?: LocalDocument }>({ id: null, n: 0 })
+  // `rev` cuenta los guardados del archivo: la sesión (y el editor) sigue siendo la misma, pero el
+  // formulario sabe que hay una versión nueva. ❌ Cambiar `n` al guardar: remontaría el editor.
+  const [session, setSession] = useState<{ id: number | null; n: number; local?: LocalDocument & { rev: number }; edits?: TemplateDraft }>({
+    id: null,
+    n: 0,
+  })
   const [tab, setTab] = useState<'edit' | 'fill' | 'utils'>('edit')
   const template = useTemplate(session.id)
 
@@ -40,12 +46,19 @@ export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
     setSession((s) => ({ id, n: s.n + 1 }))
     setTab('edit')
   }
-  const openLocal = (local: LocalDocument) => {
-    setSession((s) => ({ id: null, n: s.n + 1, local }))
+  const openLocal = (local: LocalDocument, edits?: TemplateDraft) => {
+    setSession((s) => ({ id: null, n: s.n + 1, local: { ...local, rev: 0 }, edits }))
     setTab('edit')
   }
+  const localSaved = ({ draft, metaText }: Pick<LocalDocument, 'draft' | 'metaText'>) =>
+    setSession((s) => (s.local ? { ...s, local: { ...s.local, draft, metaText, rev: s.local.rev + 1 } } : s))
 
-  const saved = session.id !== null ? template.data : undefined
+  // Lo que se rellena: la plantilla de la base o el archivo local, siempre la versión guardada.
+  // Derivado y memorizado: analizar el HTML en cada render sería caro.
+  const fill = useMemo(() => {
+    if (session.local) return localSource(session.local, `${session.n}.${session.local.rev}`)
+    return session.id !== null && template.data ? databaseSource(template.data) : null
+  }, [session, template.data])
 
   // Se pinta en TODOS los retornos (cargando, error y normal).
   const header = (
@@ -59,14 +72,8 @@ export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
           type="button"
           aria-pressed={tab === 'fill'}
           onClick={() => setTab('fill')}
-          disabled={!saved}
-          title={
-            saved
-              ? undefined
-              : session.local
-                ? 'Sube la plantilla local a la base de datos para rellenarla'
-                : 'Guarda la plantilla para poder rellenarla'
-          }
+          disabled={!fill}
+          title={fill ? undefined : 'Guarda la plantilla para poder rellenarla'}
         >
           <Icon name="form" /> Rellenar<span className="tab-extra"> formulario</span>
         </button>
@@ -113,17 +120,25 @@ export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
           templateId={session.id}
           local={session.local}
           initial={initial}
+          edits={session.edits}
           onOpen={open}
           onOpenLocal={openLocal}
+          onLocalSaved={localSaved}
         />
       </div>
       {/* Siempre montada (oculta): conserva archivos y resultado al cambiar de pestaña. */}
       <div hidden={tab !== 'utils'}>
         <UtilitiesPage />
       </div>
-      {saved && (
+      {fill && (
         <div hidden={tab !== 'fill'}>
-          <FillTemplate key={saved.id} template={saved} active={tab === 'fill'} />
+          {/* key = documento (no versión): guardar no pierde el PDF ya generado. */}
+          <FillTemplate
+            key={fill.id ?? `local-${session.n}`}
+            source={fill}
+            origin={session.local ? `${session.local.folder.handle.name}/${session.local.fileName}` : null}
+            active={tab === 'fill'}
+          />
         </div>
       )}
     </>
