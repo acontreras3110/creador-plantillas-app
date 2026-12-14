@@ -9,9 +9,10 @@ import { diffText, type Segment } from './textDiff'
 export const MAX_BYTES = 20 * 1024 * 1024
 export const MAX_PAGES = 100
 
-// Escala de dibujo: 1.25 (≈ 95 dpi) y, si la página es enorme, se reduce para que el lado
-// mayor no pase de 1600 px (un canvas gigante agota la memoria).
-const SCALE = 1.25
+// Escala de dibujo: 1.75 (≈ 126 dpi, para ver una página sola a lo ancho sin que se emborrone) y,
+// si la página es enorme, se reduce para que el lado mayor no pase de 1600 px (un canvas gigante
+// agota la memoria).
+const SCALE = 1.75
 const MAX_SIDE_PX = 1600
 
 export type PageResult = {

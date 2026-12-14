@@ -635,6 +635,10 @@ React ni pdf.js—, vistas `TextView` / `VisualView` / `SideBySideView`, `FilePi
 - **Rendimiento del diff**: se hace por página (no sobre el documento entero) y con `timeout` de jsdiff; si se
   agota, esa página se muestra como cambiada. Entre páginas hay un `setTimeout(0)` para que React pinte el
   progreso. El resultado se calcula UNA vez y las vistas solo lo leen (nada se recalcula al cambiar de vista).
+- **Sitio para comparar**: con resultado la carga se contrae a una línea y la utilidad usa todo el ancho
+  (`:has(.compare-done)`). «Cambiar archivos» la despliega sin tirar el resultado (`editing`); solo elegir
+  otro archivo lo invalida. ❌ Volver a `idle` para mostrar las cajas: obligaba a recalcular todo.
+  En «Visual» se ven las tres imágenes o una sola, con la barra fija arriba (`position: sticky`).
 - **Páginas de distinto tamaño**: se pegan en la esquina de un lienzo blanco común (`padToCanvas`) y se avisa.
   Si un PDF tiene menos páginas, el lado que falta es una página en blanco.
 - **Recursos de pdf.js propios**: fuentes estándar, CMaps, ICC y wasm (JPEG2000/JBIG2) sin CDN. Sin ellos los

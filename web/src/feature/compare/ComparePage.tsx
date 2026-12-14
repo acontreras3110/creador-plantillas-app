@@ -32,6 +32,9 @@ export function ComparePage() {
   const [fileB, setFileB] = useState<File | null>(null)
   const [run, setRun] = useState<Run>({ status: 'idle' })
   const [view, setView] = useState<View>('text')
+  // Con resultado, ¿se han vuelto a desplegar las cajas de carga? No se puede derivar de `run`:
+  // hay que poder verlas SIN perder el resultado.
+  const [editing, setEditing] = useState(false)
   const controller = useRef<AbortController | null>(null)
 
   // Al desmontar, cancelar lo que quede en vuelo.
@@ -42,6 +45,7 @@ export function ComparePage() {
     controller.current?.abort()
     set(file)
     setRun({ status: 'idle' })
+    setEditing(false)
   }
 
   const cancel = () => {
@@ -54,6 +58,7 @@ export function ComparePage() {
     controller.current?.abort() // la anterior, si seguía
     const mine = new AbortController()
     controller.current = mine
+    setEditing(false)
     setRun({ status: 'running', progress: { done: 0, total: 1, label: 'Empezando…' } })
     try {
       const result = await comparePdfs(fileA, fileB, mine.signal, (progress) => {
@@ -70,24 +75,49 @@ export function ComparePage() {
   }
 
   const running = run.status === 'running'
+  const done = run.status === 'done'
+  const showPickers = !done || editing
 
   return (
-    <section className="compare" aria-label="Comparar PDF">
-      <p className="muted">Los PDF se comparan en tu navegador: no se suben a ningún servidor. Máx. 20 MB y 100 páginas.</p>
-      <div className="compare-pickers">
-        <FilePicker label="PDF A (original)" file={fileA} disabled={running} onChange={pick(setFileA)} />
-        <FilePicker label="PDF B (nuevo)" file={fileB} disabled={running} onChange={pick(setFileB)} />
-      </div>
-      <div className="compare-actions">
-        <button type="button" className="primary" onClick={start} disabled={!fileA || !fileB || running}>
-          Comparar
-        </button>
-        {running && (
-          <button type="button" onClick={cancel}>
-            Cancelar
+    <section className={run.status === 'done' ? 'compare compare-done' : 'compare'} aria-label="Comparar PDF">
+      {/* Con resultado, la carga se contrae a una línea. El botón NO se desmonta al desplegar:
+          así conserva el foco del teclado y el resultado sigue debajo. Aparece al terminar de
+          comparar (se desmonta «Comparar», que tenía el foco), por eso lleva autoFocus. */}
+      {done && (
+        <div className="compare-files">
+          <span>
+            <Icon name="file" /> <strong>A:</strong> {fileA?.name}
+          </span>
+          <span>
+            <Icon name="file" /> <strong>B:</strong> {fileB?.name}
+          </span>
+          <button type="button" autoFocus aria-expanded={editing} onClick={() => setEditing(!editing)}>
+            {editing ? 'Ocultar carga' : 'Cambiar archivos'}
           </button>
-        )}
-      </div>
+        </div>
+      )}
+      {/* Mismo sitio en el árbol con y sin resultado: al elegir un archivo el <input> no se remonta. */}
+      {showPickers && (
+        <>
+          <p className="muted">Los PDF se comparan en tu navegador: no se suben a ningún servidor. Máx. 20 MB y 100 páginas.</p>
+          <div className="compare-pickers">
+            <FilePicker label="PDF A (original)" file={fileA} disabled={running} onChange={pick(setFileA)} />
+            <FilePicker label="PDF B (nuevo)" file={fileB} disabled={running} onChange={pick(setFileB)} />
+          </div>
+          {!done && (
+            <div className="compare-actions">
+              <button type="button" className="primary" onClick={start} disabled={!fileA || !fileB || running}>
+                Comparar
+              </button>
+              {running && (
+                <button type="button" onClick={cancel}>
+                  Cancelar
+                </button>
+              )}
+            </div>
+          )}
+        </>
+      )}
 
       {run.status === 'running' && (
         <div role="status">

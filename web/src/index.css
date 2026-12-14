@@ -898,6 +898,11 @@ main .page-tabs button[aria-pressed='true'] {
   margin: 0 auto;
 }
 
+/* Con una comparación a la vista se usa todo el ancho. */
+.utilities:has(> :not([hidden]) > .compare-done) {
+  max-width: none;
+}
+
 /* El formulario, en su tarjeta. */
 .fill-layout > :first-child {
   padding: 4px 18px 18px;

@@ -14,8 +14,19 @@ function PageImage({ blob, alt, title }: { blob: Blob; alt: string; title: strin
   )
 }
 
+// Qué imágenes se ven: las tres juntas o una sola a lo ancho.
+const PANELS = [
+  ['all', 'Las tres'],
+  ['a', 'A'],
+  ['b', 'B'],
+  ['diff', 'Diferencias'],
+] as const
+
+type Panel = (typeof PANELS)[number][0]
+
 export function VisualView({ result }: { result: CompareResult }) {
   const [index, setIndex] = useState(0)
+  const [panel, setPanel] = useState<Panel>('all')
   const page: PageResult = result.pages[index] ?? result.pages[0]
   if (!page) return <p className="muted">Los PDF no tienen páginas.</p>
 
@@ -38,6 +49,13 @@ export function VisualView({ result }: { result: CompareResult }) {
         <button type="button" onClick={() => setIndex(index + 1)} disabled={index >= result.pages.length - 1}>
           Siguiente <Icon name="chevronRight" />
         </button>
+        <div className="view-tabs" role="group" aria-label="Imágenes visibles">
+          {PANELS.map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={panel === id} onClick={() => setPanel(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
       {page.sizeDiffers && (
         <p className="compare-warn" role="note">
@@ -50,14 +68,20 @@ export function VisualView({ result }: { result: CompareResult }) {
         </p>
       )}
       {/* key = página: las imágenes se recrean (y las URL anteriores se revocan) al cambiar. */}
-      <div className="compare-images" key={page.page}>
-        <PageImage blob={page.imageA} title="A (original)" alt={`Página ${page.page} del PDF A`} />
-        <PageImage blob={page.imageB} title="B (nuevo)" alt={`Página ${page.page} del PDF B`} />
-        <PageImage
-          blob={page.imageDiff}
-          title={`Diferencias · ${page.percent.toFixed(2)} %`}
-          alt={`Página ${page.page}: diferencias entre A y B marcadas en rojo`}
-        />
+      <div className={panel === 'all' ? 'compare-images' : 'compare-images single'} key={page.page}>
+        {(panel === 'all' || panel === 'a') && (
+          <PageImage blob={page.imageA} title="A (original)" alt={`Página ${page.page} del PDF A`} />
+        )}
+        {(panel === 'all' || panel === 'b') && (
+          <PageImage blob={page.imageB} title="B (nuevo)" alt={`Página ${page.page} del PDF B`} />
+        )}
+        {(panel === 'all' || panel === 'diff') && (
+          <PageImage
+            blob={page.imageDiff}
+            title={`Diferencias · ${page.percent.toFixed(2)} %`}
+            alt={`Página ${page.page}: diferencias entre A y B marcadas en rojo`}
+          />
+        )}
       </div>
     </section>
   )
