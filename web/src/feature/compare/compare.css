@@ -89,6 +89,12 @@
   align-items: center;
   gap: 10px;
   margin-bottom: 10px;
+  /* Fija arriba: con una imagen grande se alterna A/B sin subir. */
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 0;
+  background: var(--bg);
 }
 
 .compare-images {
@@ -99,6 +105,21 @@
 
 .compare-images figure {
   margin: 0;
+}
+
+/* Una sola imagen: grande y centrada. */
+.compare-images.single {
+  grid-template-columns: minmax(0, 1100px);
+  justify-content: center;
+}
+
+.compare-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
 }
 
 .compare-images img {
