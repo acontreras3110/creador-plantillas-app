@@ -11,9 +11,9 @@
 //   - flush(): emitirlo YA (antes de un cambio externo, al guardar, al perder el foco, al desmontar).
 //   - Iframe "viejo" (llegó un cambio externo y aún no recargó): no se edita ni se serializa.
 //
-// Edición: `body.contentEditable = 'true'` + document.execCommand (negrita, alinear,
-// insertar HTML...). execCommand está "deprecated" pero sigue siendo la única API que
-// integra los cambios con el deshacer nativo (Ctrl+Z) del navegador.
+// Edición: `body.contentEditable = 'true'`. Negrita/cursiva/subrayado usan execCommand; el resto
+// del formato (tamaño, fuente, color, estilo, listas) es DOM propio (textFormat.ts), y por eso
+// deshacer/rehacer usa una pila propia (designHistory.ts) en vez del Ctrl+Z nativo.
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { isBlockSnippet, makeRoomForBlock, UNSAFE_INSERT } from './blockInsert'
 import {
@@ -24,9 +24,23 @@ import {
   protectHandlebars,
   toDesignHtml,
 } from './designDoc'
+import { createHistory, type DesignHistory } from './designHistory'
+import { FormatToolbar, type FormatAction } from './FormatToolbar'
 import { alignImage, moveImage, type Align } from './imagePosition'
 import { insertPageBreak } from './pageBreak'
 import { contentHeight, PAGE_SIZES, readPageSize } from './pageSize'
+import {
+  applyBlockStyle,
+  applyInline,
+  clearFormat,
+  EMPTY_FORMAT,
+  firstSize,
+  MAX_SIZE,
+  MIN_SIZE,
+  readFormat,
+  setBlockTag,
+  toggleList,
+} from './textFormat'
 
 // Lo que el padre puede pedirle a este componente (vía ref).
 export type DesignEditorHandle = {
@@ -65,8 +79,6 @@ const DESIGN_CSS = `<style data-design-ui>
 const TABLE_PARENTS = new Set(['TABLE', 'TBODY', 'THEAD', 'TFOOT', 'TR', 'COLGROUP'])
 const ZOOM_OPTIONS = [0.5, 0.75, 1, 1.25]
 
-type Format = { bold: boolean; italic: boolean; underline: boolean }
-
 export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: DesignEditorProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   // HTML cargado en el iframe. `version` es la key: cada recarga crea un iframe nuevo.
@@ -81,7 +93,13 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   const queuedRef = useRef<string[]>([]) // inserciones pedidas con el iframe viejo
   const [zoom, setZoom] = useState(0.75)
   const [height, setHeight] = useState(1056)
-  const [format, setFormat] = useState<Format>({ bold: false, italic: false, underline: false })
+  const [format, setFormat] = useState(EMPTY_FORMAT)
+  // Refs (no estado): son datos del documento del iframe que no se pintan.
+  const rangeRef = useRef<Range | null>(null) // última selección dentro del documento
+  const historyRef = useRef<DesignHistory | null>(null)
+  const historyTimerRef = useRef<number | undefined>(undefined)
+  const frameRef = useRef(0) // lectura de la barra pendiente (requestAnimationFrame)
+  const pickingColorRef = useRef(false) // selector de color abierto: aún no es un paso de deshacer
 
   // Imagen elegida con un clic. El nodo (del iframe) va en una ref; el estado guarda solo lo
   // que se PINTA en la barra: su ancho en % (null = no hay imagen elegida).
@@ -165,22 +183,88 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
     return out
   }
 
-  // Con "debounce": serializar 100 KB en cada tecla sería caro; esperamos 300 ms de pausa.
+  // Todo cambio del documento pasa por aquí: avisar al padre y apuntarlo para deshacer.
   function scheduleSync() {
     if (isStale()) return
+    clearTimeout(historyTimerRef.current)
+    // Escribir seguido = 1 paso. Con el selector de color abierto lo apunta endColor().
+    historyTimerRef.current = pickingColorRef.current ? undefined : window.setTimeout(recordHistory, 500)
+    emitLater()
+  }
+
+  // Con "debounce": serializar 100 KB en cada tecla sería caro; esperamos 300 ms de pausa.
+  function emitLater() {
     clearTimeout(syncTimerRef.current)
     syncTimerRef.current = window.setTimeout(flush, 300)
     onPendingRef.current?.(true) // "sin guardar" desde la primera tecla, no 300 ms después
   }
 
+  // La barra se DERIVA de la selección. Máximo una lectura por fotograma, y si nada cambia se
+  // devuelve el mismo objeto: React no vuelve a renderizar en cada tecla.
   function updateFormat() {
-    const doc = getDoc()
-    if (!doc) return
-    setFormat({
-      bold: doc.queryCommandState('bold'),
-      italic: doc.queryCommandState('italic'),
-      underline: doc.queryCommandState('underline'),
+    cancelAnimationFrame(frameRef.current)
+    frameRef.current = requestAnimationFrame(() => {
+      const doc = getDoc()
+      const range = currentRange()
+      if (!doc || !range) return
+      const next = readFormat(doc, range)
+      setFormat((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
     })
+  }
+
+  /** Selección del documento; si se perdió (foco en un desplegable), la última guardada. */
+  function currentRange(): Range | null {
+    const body = getDoc()?.body
+    if (!body) return null
+    const selection = body.ownerDocument.getSelection()
+    const live = selection?.rangeCount ? selection.getRangeAt(0) : null
+    const range = live && body.contains(live.commonAncestorContainer) ? live : rangeRef.current
+    return range && body.contains(range.commonAncestorContainer) ? range : null
+  }
+
+  function select(range: Range) {
+    const selection = range.startContainer.ownerDocument!.getSelection()
+    const copy = range.cloneRange() // `range` puede ser el de la propia selección, que se vacía
+    selection?.removeAllRanges()
+    selection?.addRange(copy)
+    rangeRef.current = copy.cloneRange()
+  }
+
+  function recordHistory() {
+    clearTimeout(historyTimerRef.current)
+    historyTimerRef.current = undefined
+    historyRef.current?.record()
+  }
+
+  function endColor() {
+    if (!pickingColorRef.current) return
+    pickingColorRef.current = false
+    recordHistory()
+  }
+
+  // Antes de un cambio suelto (botón, insertar): cierra lo anterior y recuerda el cursor.
+  function checkpoint() {
+    endColor()
+    if (historyTimerRef.current !== undefined) recordHistory()
+    historyRef.current?.mark()
+  }
+
+  // Antes de un cambio continuo (teclear, deslizar): solo al EMPEZAR la ráfaga.
+  function markBurst() {
+    endColor()
+    if (historyTimerRef.current === undefined) historyRef.current?.mark()
+  }
+
+  function travel(direction: -1 | 1) {
+    const doc = getDoc()
+    if (!doc || isStale()) return
+    endColor()
+    if (historyTimerRef.current !== undefined) recordHistory() // lo recién escrito también cuenta
+    if (!historyRef.current?.step(direction)) return
+    selectImage(null)
+    fitHeight(doc)
+    emitLater() // sin apuntarlo en el historial: es el propio historial
+    updateFormat()
   }
 
   const fitHeight = (doc: Document) => setHeight(Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight))
@@ -195,6 +279,7 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   function resizeImage(percent: number) {
     const img = imageRef.current
     if (!img?.isConnected || isStale()) return selectImage(null)
+    markBurst()
     img.style.width = `${percent}%`
     img.style.height = 'auto' // mantiene la proporción
     img.removeAttribute('height')
@@ -207,6 +292,7 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   function placeImage(change: Align | -1 | 1) {
     const img = imageRef.current
     if (!img?.isConnected || isStale()) return selectImage(null)
+    checkpoint()
     if (typeof change === 'string') alignImage(img, change)
     else moveImage(img, change)
     img.scrollIntoView({ block: 'nearest' })
@@ -217,6 +303,7 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   function removeImage() {
     const img = imageRef.current
     selectImage(null)
+    checkpoint()
     img?.remove()
     scheduleSync()
   }
@@ -225,9 +312,54 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
     const doc = getDoc()
     if (!doc || isStale()) return
     iframeRef.current?.contentWindow?.focus()
+    checkpoint()
     insertPageBreak(doc)
     fitHeight(doc)
     scheduleSync() // cambiar el DOM a mano no dispara `input`
+  }
+
+  // Lo que pide la barra. `range`: selección concreta (campo de tamaño); `focus: false`: no
+  // sacar el foco del control que se está usando (selector de color, campo de tamaño).
+  function runAction(action: FormatAction, options: { range?: Range | null; focus?: boolean } = {}) {
+    if (action.type === 'history') return travel(action.direction)
+    if (action.type === 'pageBreak') return addPageBreak()
+    if (action.type === 'colorEnd') return endColor()
+    const doc = getDoc()
+    if (!doc || isStale()) return
+    const current = currentRange()?.cloneRange()
+    const range = options.range?.cloneRange() ?? current
+    if (!range || !doc.body.contains(range.commonAncestorContainer)) return // sin cursor: nada
+    if (options.focus !== false) iframeRef.current?.contentWindow?.focus()
+    select(range)
+    // Arrastrar en el selector de color son muchos cambios: un solo paso de deshacer.
+    if (action.type !== 'color') checkpoint()
+    else if (!pickingColorRef.current) {
+      checkpoint()
+      pickingColorRef.current = true
+    }
+
+    let changed = true
+    // finally: aunque una operación falle a medias, lo que cambió se sincroniza y se puede deshacer.
+    try {
+      if (action.type === 'exec') doc.execCommand(action.command)
+      else {
+        const next = apply(doc, range, action)
+        if (!next) {
+          changed = false
+          return
+        }
+        // Se aplicó a una selección guardada y ya pinchaste en otro sitio: tu cursor se queda ahí.
+        const movedAway = options.focus === false && options.range && current && !sameRange(current, options.range)
+        select(movedAway ? current : next)
+        fitHeight(doc)
+      }
+    } finally {
+      if (changed) {
+        scheduleSync() // cambiar el DOM a mano no dispara `input`
+        if (!pickingColorRef.current) recordHistory()
+        updateFormat()
+      }
+    }
   }
 
   // Se ejecuta cada vez que el iframe termina de cargar (srcDoc nuevo).
@@ -236,6 +368,11 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
     if (!doc?.body) return
     decorateBlocks(doc)
     readyRef.current = true
+    rangeRef.current = null
+    clearTimeout(historyTimerRef.current)
+    historyTimerRef.current = undefined
+    pickingColorRef.current = false
+    historyRef.current = createHistory(doc.body) // documento nuevo: historial nuevo
     fullDocumentRef.current = isFullDocument(loaded.html)
     // Si el padre cambió mientras cargaba, este documento ya nace viejo.
     doc.body.contentEditable = String(!isStale())
@@ -243,7 +380,23 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
     // El foco sale del iframe (pestaña, panel, Guardar, otro editor): emitir ya.
     doc.defaultView?.addEventListener('blur', () => flush())
     doc.addEventListener('input', scheduleSync)
+    // ANTES que keepContainers: recuerda el cursor previo a lo que se va a escribir.
+    doc.addEventListener('beforeinput', (e) => {
+      if (!e.inputType.startsWith('history')) markBurst()
+    })
     doc.addEventListener('beforeinput', keepContainers)
+    // Ctrl+Z / Ctrl+Y (y "Deshacer" del menú contextual) van a NUESTRA pila.
+    doc.addEventListener('keydown', (e) => {
+      const key = e.key.toLowerCase()
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || (key !== 'z' && key !== 'y')) return
+      e.preventDefault()
+      travel(key === 'y' || e.shiftKey ? 1 : -1)
+    })
+    doc.addEventListener('beforeinput', (e) => {
+      if (e.inputType !== 'historyUndo' && e.inputType !== 'historyRedo') return
+      e.preventDefault()
+      travel(e.inputType === 'historyUndo' ? -1 : 1)
+    })
     selectImage(null) // documento nuevo: la imagen elegida ya no existe
     // nodeName y no `instanceof`: el iframe tiene sus propios constructores.
     doc.addEventListener('click', (e) => {
@@ -251,6 +404,7 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
       selectImage(target.nodeName === 'IMG' ? (target as HTMLImageElement) : null)
       const pageBreak = target.closest('[data-page-break]')
       if (pageBreak && !isStale() && window.confirm('¿Quitar este salto de página?')) {
+        checkpoint()
         pageBreak.remove()
         fitHeight(doc)
         scheduleSync()
@@ -260,19 +414,14 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
     doc.addEventListener('input', () => {
       if (imageRef.current && !imageRef.current.isConnected) selectImage(null)
     })
-    doc.addEventListener('selectionchange', updateFormat)
+    doc.addEventListener('selectionchange', () => {
+      const selection = doc.getSelection()
+      if (selection?.rangeCount) rangeRef.current = selection.getRangeAt(0).cloneRange()
+      updateFormat()
+    })
     doc.addEventListener('focusin', () => onFocusRef.current?.())
     setHeight(contentHeight(iframeRef.current!))
     if (!isStale()) queuedRef.current.splice(0).forEach(insertNow)
-  }
-
-  function exec(command: string, value?: string) {
-    const doc = getDoc()
-    if (!doc || isStale()) return
-    iframeRef.current?.contentWindow?.focus() // recupera la selección que había en el iframe
-    doc.execCommand(command, false, value)
-    updateFormat()
-    scheduleSync() // execCommand dispara `input` en la mayoría de casos; por si acaso
   }
 
   function insertNow(snippet: string): string | null {
@@ -296,6 +445,7 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
         range.collapse(true)
       }
     }
+    checkpoint()
     // Misma conversión que al cargar: {{a}} -> chip; {{#each}} -> comentarios + chips.
     const template = doc.createElement('template')
     template.innerHTML = protectHandlebars(snippet)
@@ -342,21 +492,7 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   return (
     <div className="preview design-editor">
       <div className="preview-toolbar design-toolbar">
-        <div className="design-format" role="toolbar" aria-label="Formato">
-          <FormatButton label="Deshacer" text="↶" onClick={() => exec('undo')} />
-          <FormatButton label="Rehacer" text="↷" onClick={() => exec('redo')} />
-          <span className="toolbar-sep" />
-          <FormatButton label="Negrita" text="B" active={format.bold} onClick={() => exec('bold')} />
-          <FormatButton label="Cursiva" text="I" active={format.italic} onClick={() => exec('italic')} />
-          <FormatButton label="Subrayado" text="U" active={format.underline} onClick={() => exec('underline')} />
-          <span className="toolbar-sep" />
-          <FormatButton label="Alinear a la izquierda" text="⯇" onClick={() => exec('justifyLeft')} />
-          <FormatButton label="Centrar" text="≡" onClick={() => exec('justifyCenter')} />
-          <FormatButton label="Alinear a la derecha" text="⯈" onClick={() => exec('justifyRight')} />
-          <FormatButton label="Justificar" text="☰" onClick={() => exec('justifyFull')} />
-          <span className="toolbar-sep" />
-          <FormatButton label="Insertar salto de página" text="⤓ Salto de página" onClick={addPageBreak} />
-        </div>
+        <FormatToolbar format={format} onAction={runAction} getRange={currentRange} />
         <label>
           Zoom{' '}
           <select value={zoom} onChange={(e) => setZoom(Number(e.target.value))}>
@@ -411,6 +547,37 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
       </div>
     </div>
   )
+}
+
+const sameRange = (a: Range, b: Range) =>
+  a.startContainer === b.startContainer && a.startOffset === b.startOffset && a.endContainer === b.endContainer && a.endOffset === b.endOffset
+
+// Formato con DOM propio. null = en ese sitio no se puede y no se tocó nada.
+function apply(doc: Document, range: Range, action: Exclude<FormatAction, { type: 'history' | 'pageBreak' | 'exec' | 'colorEnd' }>) {
+  switch (action.type) {
+    case 'block':
+      return setBlockTag(doc, range, action.tag)
+    case 'font':
+      return applyInline(doc, range, 'font-family', action.stack)
+    case 'size':
+      return applyInline(doc, range, 'font-size', `${action.size}pt`)
+    case 'step': {
+      // 13.5 pt: "+" da 14 y "−" da 13.
+      const now = firstSize(doc, range)
+      const size = action.delta > 0 ? Math.floor(now) + 1 : Math.ceil(now) - 1
+      return applyInline(doc, range, 'font-size', `${Math.min(MAX_SIZE, Math.max(MIN_SIZE, size))}pt`)
+    }
+    case 'color':
+      return applyInline(doc, range, 'color', action.color)
+    case 'align':
+      return applyBlockStyle(doc, range, 'text-align', action.align)
+    case 'lineHeight':
+      return applyBlockStyle(doc, range, 'line-height', action.value)
+    case 'list':
+      return toggleList(doc, range, action.tag)
+    case 'clear':
+      return clearFormat(doc, range)
+  }
 }
 
 // Bloques de TEXTO: ahí Enter puede partir el elemento sin riesgo.
@@ -470,22 +637,4 @@ function decorateBlocks(doc: Document) {
     label.textContent = blockLabel(mustache)
     comment.before(label)
   }
-}
-
-type FormatButtonProps = { label: string; text: string; onClick: () => void; active?: boolean }
-
-function FormatButton({ label, text, onClick, active = false }: FormatButtonProps) {
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      aria-pressed={active}
-      // mousedown + preventDefault: el clic NO quita el foco/selección del iframe.
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-    >
-      {text}
-    </button>
-  )
 }

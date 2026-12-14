@@ -277,9 +277,44 @@ main .design-format button[aria-pressed='true'] {
 }
 
 .design-format {
+  flex: 1 1 420px; /* ocupa lo que deja el Zoom; si no cabe, el Zoom baja */
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+/* Cada grupo baja de línea entero (y dentro, si no cabe, también se parte). */
+.format-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+
+/* `main input/select:not(...)` pesa más: se repite `main` para ajustar alto y relleno. */
+main .design-format select,
+main .design-format input.format-size {
+  padding: 5px 6px;
+  font-size: 0.85rem;
+}
+
+main .design-format input.format-size {
+  width: 3.6em;
+  text-align: center;
+  appearance: textfield; /* sin flechas: ya están − y + */
+}
+
+.format-size::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+main .design-format input.format-color {
+  width: 34px;
+  height: 33px;
+  padding: 3px;
+  cursor: pointer;
 }
 
 main .design-format button {

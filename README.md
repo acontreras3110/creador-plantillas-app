@@ -111,10 +111,17 @@ Cada plantilla puede ir en una sección con niveles: `poliza > renovacion > clie
 
 | Vista | Archivo / librería | Cómo funciona |
 |---|---|---|
-| **Diseño** | `DesignEditor.tsx` | `iframe` con el HTML real que se vuelve **editable** (`body.contentEditable` + `execCommand` para la toolbar): se escribe encima como en Word. Editor **no controlado**: carga una vez y avisa los cambios al padre (con debounce). |
+| **Diseño** | `DesignEditor.tsx` | `iframe` con el HTML real que se vuelve **editable** (`body.contentEditable` + barra de formato): se escribe encima como en Word. Editor **no controlado**: carga una vez y avisa los cambios al padre (con debounce). |
 | **Código** | CodeMirror (`@uiw/react-codemirror`) | El HTML en crudo con resaltado. |
 | **Vista previa** | `DocumentPreview.tsx` + `preview.ts` (Handlebars) | La plantilla con cada `{{comodín}}` como **marcador** resaltado. |
 
+- **Barra de formato** (`FormatToolbar.tsx` + `textFormat.ts`): estilo (Párrafo, Título 1–3), fuente, tamaño
+  en pt (6–96), negrita/cursiva/subrayado, color, alineación, viñetas y numeración, interlineado y **quitar
+  formato**. Muestra el valor de donde está el cursor (vacío si hay varios). Con texto seleccionado cambia solo
+  ese texto; sin selección, el bloque. Escribe `style` (`<span>` o el bloque), sin `<font>`, y deja el resto
+  del HTML como estaba ("Quitar formato" no toca los estilos de celdas, encabezado, pie ni bloques). Fuentes: solo **Arial, Times New Roman y Courier New**, porque el contenedor del PDF
+  tiene sus equivalentes métricos (Liberation); otras saldrían distintas.
+- **Deshacer / rehacer** (`designHistory.ts`): pila propia de la vista Diseño (botones y Ctrl+Z / Ctrl+Y).
 - **`designDoc.ts`**: el parser HTML del navegador saca el texto `{{#each}}` fuera de una `<table>`
   («foster parenting»). Antes de cargar en el iframe se protegen los comodines y al salir se restauran.
 - **`analyze.ts`**: detecta las variables con el **AST de Handlebars** (no con regex), igual que la API.

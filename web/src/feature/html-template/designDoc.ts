@@ -57,11 +57,31 @@ function protect(mustache: string): string {
 /** ¿Documento completo (<html>) o solo un fragmento? */
 export const isFullDocument = (template: string) => /<html[\s>]/i.test(template)
 
+// ❌ <p {{#if x}}class="a"{{/if}}>: el parser lee "{{#if", "x}}class"... como atributos y al guardar
+//    sale <p {{#if="" x}}class="a" {{="" if}}=""> (plantilla rota).
+// ✅ El tramo con Handlebars SUELTO (fuera de comillas) viaja codificado en data-hb-attrs.
+const QUOTED_OR_MUSTACHE = /"[^"]*"|'[^']*'|(\{\{\{[\s\S]*?\}\}\}|\{\{[\s\S]*?\}\})/g
+// Trozos de una etiqueta separados por espacios (sin partir comillas ni {{...}}).
+const CHUNK = /(?:\{\{\{[\s\S]*?\}\}\}|\{\{[\s\S]*?\}\}|"[^"]*"|'[^']*'|[^\s"'>{]|\{)+/g
+
+const hasBareMustache = (chunk: string) =>
+  chunk.replace(QUOTED_OR_MUSTACHE, (_, mustache: string | undefined) => (mustache ? '{{' : '')).includes('{{')
+
+function protectAttributes(tag: string): string {
+  if (!/^<[a-z]/i.test(tag) || /^<(script|style|title)\b/i.test(tag) || !tag.includes('{{')) return tag
+  const bare = [...tag.matchAll(CHUNK)].slice(1).filter((m) => hasBareMustache(m[0]))
+  if (!bare.length) return tag
+  const from = bare[0]!.index
+  let to = bare.at(-1)!.index + bare.at(-1)![0].length
+  if (tag[to - 1] === '/' && tag[to] === '>') to-- // <br {{x}}/>
+  return `${tag.slice(0, from)}data-hb-attrs="${encode(tag.slice(from, to))}"${tag.slice(to)}`
+}
+
 /** Solo protege los {{...}} (para insertar un trozo en un documento ya cargado). */
 export function protectHandlebars(html: string): string {
   return html
     .split(UNTOUCHABLE)
-    .map((part, i) => (i % 2 === 1 ? part : part.replace(MUSTACHE, protect)))
+    .map((part, i) => (i % 2 === 1 ? protectAttributes(part) : part.replace(MUSTACHE, protect)))
     .join('')
 }
 
@@ -96,10 +116,9 @@ export function fromDesignDocument(doc: Document, wasFullDocument: boolean): str
   })
 
   // 3. Serializar y devolver cada comentario hb: a su {{...}} original.
-  const serialized = (wasFullDocument ? root.outerHTML : (body?.innerHTML ?? '')).replace(
-    /<!--hb:([^>]*?)-->/g,
-    (_, enc: string) => decodeURIComponent(enc),
-  )
+  const serialized = (wasFullDocument ? root.outerHTML : (body?.innerHTML ?? ''))
+    .replace(/<!--hb:([^>]*?)-->/g, (_, enc: string) => decodeURIComponent(enc))
+    .replace(/data-hb-attrs="([^"]*)"/g, (_, enc: string) => decodeURIComponent(enc))
   const doctype = wasFullDocument && doc.doctype ? `<!DOCTYPE ${doc.doctype.name}>\n` : ''
   return doctype + serialized
 }
