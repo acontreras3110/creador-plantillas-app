@@ -141,6 +141,6 @@ export function blockLabel(mustache: string): string {
   if (head === 'else' && args[0] === 'ifEquals') return `◇ Si no, si ${args[1] ?? ''} = ${args.slice(2).join(' ')}`
   if (head === 'else') return '◇ Si no'
   if (head.startsWith('/')) return `■ Fin ${head.slice(1)}`
-  if (head.startsWith('!')) return '💬 Comentario'
+  if (head.startsWith('!')) return '// Comentario'
   return inner
 }

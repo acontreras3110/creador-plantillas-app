@@ -14,19 +14,31 @@
 //   ❌ {tab === 'edit' ? <Editor/> : <Formulario/>}  -> cambiar de pestaña DESMONTA el otro:
 //      se pierden los cambios sin guardar del editor (y lo escrito en el formulario).
 //   ✅ Ambos montados; el inactivo se oculta con el atributo `hidden`. El estado sigue vivo.
-import { useState } from 'react'
-import { Base64Page } from '../base64/Base64Page'
-import { ComparePage } from '../compare/ComparePage'
+import { useMemo, useState, type ReactNode } from 'react'
+import { databaseSource, localSource } from '../fill/fillSource'
 import { FillTemplate } from '../fill/FillTemplate'
 import { HtmlTemplateWorkspace, type TemplateDraft } from '../html-template/HtmlTemplateWorkspace'
 import { BLANK_TEMPLATE } from '../html-template/blankTemplate'
+import type { LocalDocument } from '../local/localFolder'
+import { UtilitiesPage } from '../utilities/UtilitiesPage'
 import { useTemplate } from './queries'
+import { Icon } from '../../lib/Icon'
 
 const NEW_DRAFT: TemplateDraft = { name: '', folder: '', html: BLANK_TEMPLATE, variables: [] }
 
-export function TemplateEditorPage() {
-  const [session, setSession] = useState<{ id: number | null; n: number }>({ id: null, n: 0 })
-  const [tab, setTab] = useState<'edit' | 'fill' | 'compare' | 'base64'>('edit')
+// `headerEnd`: lo que va al final de la cabecera (estado de la API, tema). La cabecera se pinta
+// aquí porque las pestañas comparten su fila y su estado (`tab`) vive en este componente.
+export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
+  // Origen del documento: la base (`id`), un archivo (`local`) o ninguno todavía (nueva).
+  // ❌ Un id y aparte "el archivo abierto": podían quedar los dos y «Guardar» pisar la plantilla.
+  // ✅ Se fijan juntos: un documento local SIEMPRE lleva id null (nunca hace PUT).
+  // `rev` cuenta los guardados del archivo: la sesión (y el editor) sigue siendo la misma, pero el
+  // formulario sabe que hay una versión nueva. ❌ Cambiar `n` al guardar: remontaría el editor.
+  const [session, setSession] = useState<{ id: number | null; n: number; local?: LocalDocument & { rev: number }; edits?: TemplateDraft }>({
+    id: null,
+    n: 0,
+  })
+  const [tab, setTab] = useState<'edit' | 'fill' | 'utils'>('edit')
   const template = useTemplate(session.id)
 
   // "Abre esta plantilla" (o null = nueva). Siempre vuelve al editor.
@@ -34,67 +46,99 @@ export function TemplateEditorPage() {
     setSession((s) => ({ id, n: s.n + 1 }))
     setTab('edit')
   }
-
-  // Estados de la query del detalle. (Con id null la query está deshabilitada: se salta.)
-  if (session.id !== null && template.isPending) {
-    return <p className="muted">Cargando plantilla…</p>
+  const openLocal = (local: LocalDocument, edits?: TemplateDraft) => {
+    setSession((s) => ({ id: null, n: s.n + 1, local: { ...local, rev: 0 }, edits }))
+    setTab('edit')
   }
-  if (session.id !== null && template.isError) {
-    return (
-      <p className="error">
-        ⚠️ No se pudo cargar la plantilla: {template.error.message}{' '}
-        <button type="button" onClick={() => open(null)}>
-          Empezar una nueva
-        </button>
-      </p>
-    )
-  }
+  const localSaved = ({ draft, metaText }: Pick<LocalDocument, 'draft' | 'metaText'>) =>
+    setSession((s) => (s.local ? { ...s, local: { ...s.local, draft, metaText, rev: s.local.rev + 1 } } : s))
 
-  const initial = session.id !== null && template.data ? template.data : NEW_DRAFT
+  // Lo que se rellena: la plantilla de la base o el archivo local, siempre la versión guardada.
+  // Derivado y memorizado: analizar el HTML en cada render sería caro.
+  const fill = useMemo(() => {
+    if (session.local) return localSource(session.local, `${session.n}.${session.local.rev}`)
+    return session.id !== null && template.data ? databaseSource(template.data) : null
+  }, [session, template.data])
 
-  const saved = session.id !== null ? template.data : undefined
-
-  return (
-    <>
+  // Se pinta en TODOS los retornos (cargando, error y normal).
+  const header = (
+    <header className="app-header">
+      <h1>Plantillas</h1>
       <nav className="page-tabs" aria-label="Modo">
         <button type="button" aria-pressed={tab === 'edit'} onClick={() => setTab('edit')}>
-          ✎ Editar plantilla
+          <Icon name="edit" /> Editar<span className="tab-extra"> plantilla</span>
         </button>
         <button
           type="button"
           aria-pressed={tab === 'fill'}
           onClick={() => setTab('fill')}
-          disabled={!saved}
-          title={saved ? undefined : 'Guarda la plantilla para poder rellenarla'}
+          disabled={!fill}
+          title={fill ? undefined : 'Guarda la plantilla para poder rellenarla'}
         >
-          📝 Rellenar formulario
+          <Icon name="form" /> Rellenar<span className="tab-extra"> formulario</span>
         </button>
-        <button type="button" aria-pressed={tab === 'compare'} onClick={() => setTab('compare')}>
-          🔍 Comparar PDF
-        </button>
-        <button type="button" aria-pressed={tab === 'base64'} onClick={() => setTab('base64')}>
-          🧩 Base64 ⇄ PDF
+        <button type="button" aria-pressed={tab === 'utils'} onClick={() => setTab('utils')}>
+          <Icon name="tools" /> Utilidades
         </button>
       </nav>
+      <div className="header-end">{headerEnd}</div>
+    </header>
+  )
+
+  // Estados de la query del detalle. (Con id null la query está deshabilitada: se salta.)
+  if (session.id !== null && template.isPending) {
+    return (
+      <>
+        {header}
+        <p className="muted">Cargando plantilla…</p>
+      </>
+    )
+  }
+  if (session.id !== null && template.isError) {
+    return (
+      <>
+        {header}
+        <p className="error">
+          <Icon name="warning" /> No se pudo cargar la plantilla: {template.error.message}{' '}
+          <button type="button" onClick={() => open(null)}>
+            Empezar una nueva
+          </button>
+        </p>
+      </>
+    )
+  }
+
+  const initial = session.id !== null && template.data ? template.data : (session.local?.draft ?? NEW_DRAFT)
+
+  return (
+    <>
+      {header}
 
       <div hidden={tab !== 'edit'}>
         <HtmlTemplateWorkspace
-          key={`${session.id ?? 'new'}-${session.n}`}
+          key={`${session.id ?? (session.local ? 'local' : 'new')}-${session.n}`}
           templateId={session.id}
+          local={session.local}
           initial={initial}
+          edits={session.edits}
           onOpen={open}
+          onOpenLocal={openLocal}
+          onLocalSaved={localSaved}
         />
       </div>
       {/* Siempre montada (oculta): conserva archivos y resultado al cambiar de pestaña. */}
-      <div hidden={tab !== 'compare'}>
-        <ComparePage />
+      <div hidden={tab !== 'utils'}>
+        <UtilitiesPage />
       </div>
-      <div hidden={tab !== 'base64'}>
-        <Base64Page />
-      </div>
-      {saved && (
+      {fill && (
         <div hidden={tab !== 'fill'}>
-          <FillTemplate key={saved.id} template={saved} active={tab === 'fill'} />
+          {/* key = documento (no versión): guardar no pierde el PDF ya generado. */}
+          <FillTemplate
+            key={fill.id ?? `local-${session.n}`}
+            source={fill}
+            origin={session.local ? `${session.local.folder.handle.name}/${session.local.fileName}` : null}
+            active={tab === 'fill'}
+          />
         </div>
       )}
     </>

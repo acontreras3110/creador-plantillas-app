@@ -4,6 +4,7 @@
 import { useRef } from 'react'
 import type { TemplateSummary } from './api'
 import { countTemplates, toText, type FolderNode } from './folders'
+import { Icon } from '../../lib/Icon'
 
 type TemplatePickerProps = {
   tree: FolderNode
@@ -30,7 +31,13 @@ export function TemplatePicker({ tree, current, disabled, onOpen }: TemplatePick
       }}
     >
       <summary aria-label="Abrir plantilla">
-        {disabled ? 'Cargando…' : current ? `📄 ${current.name}` : '📂 Abrir plantilla'}
+        {disabled ? (
+          'Cargando…'
+        ) : (
+          <>
+            <Icon name={current ? 'file' : 'folder'} /> {current ? current.name : 'Abrir plantilla'}
+          </>
+        )}
       </summary>
       <div className="template-tree">
         <button type="button" onClick={() => choose(null)}>
@@ -58,7 +65,7 @@ function Level({ node, currentId, currentFolder, onChoose }: LevelProps) {
           {/* Abierta de entrada la rama de la plantilla actual. */}
           <details open={currentFolder === folder.path || currentFolder?.startsWith(`${folder.path}/`)}>
             <summary title={toText(folder.path)}>
-              📁 {folder.name} <span className="count">{countTemplates(folder)}</span>
+              <Icon name="folder" /> {folder.name} <span className="count">{countTemplates(folder)}</span>
             </summary>
             <Level node={folder} currentId={currentId} currentFolder={currentFolder} onChoose={onChoose} />
           </details>
@@ -67,7 +74,7 @@ function Level({ node, currentId, currentFolder, onChoose }: LevelProps) {
       {node.templates.map((t) => (
         <li key={t.id}>
           <button type="button" aria-current={t.id === currentId} onClick={() => onChoose(t.id)}>
-            📄 {t.name}
+            <Icon name="file" /> {t.name}
           </button>
         </li>
       ))}

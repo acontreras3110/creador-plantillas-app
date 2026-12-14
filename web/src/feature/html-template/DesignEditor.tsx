@@ -27,6 +27,9 @@ import {
 import { createHistory, type DesignHistory } from './designHistory'
 import { FormatToolbar, type FormatAction } from './FormatToolbar'
 import { alignImage, moveImage, type Align } from './imagePosition'
+import { changeIndent } from './indent'
+import { removeLink, setLink } from './link'
+import { LinkDialog, type LinkDialogHandle } from './LinkDialog'
 import { insertPageBreak } from './pageBreak'
 import { contentHeight, PAGE_SIZES, readPageSize } from './pageSize'
 import {
@@ -41,6 +44,9 @@ import {
   setBlockTag,
   toggleList,
 } from './textFormat'
+import { useSheetZoom } from './useSheetZoom'
+import { ZoomSelect } from './ZoomSelect'
+import { Icon } from '../../lib/Icon'
 
 // Lo que el padre puede pedirle a este componente (vía ref).
 export type DesignEditorHandle = {
@@ -91,7 +97,6 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   const fullDocumentRef = useRef(isFullDocument(html)) // del documento que hay en el iframe
   const syncTimerRef = useRef<number | undefined>(undefined) // definido = sincronización pendiente
   const queuedRef = useRef<string[]>([]) // inserciones pedidas con el iframe viejo
-  const [zoom, setZoom] = useState(0.75)
   const [height, setHeight] = useState(1056)
   const [format, setFormat] = useState(EMPTY_FORMAT)
   // Refs (no estado): son datos del documento del iframe que no se pintan.
@@ -104,6 +109,7 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   // Imagen elegida con un clic. El nodo (del iframe) va en una ref; el estado guarda solo lo
   // que se PINTA en la barra: su ancho en % (null = no hay imagen elegida).
   const imageRef = useRef<HTMLImageElement | null>(null)
+  const linkRef = useRef<LinkDialogHandle>(null)
   const [imageWidth, setImageWidth] = useState<number | null>(null)
 
   // "Latest ref": los listeners del iframe se registran UNA vez por carga; si leyeran
@@ -154,6 +160,7 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   )
 
   const paper = PAGE_SIZES[readPageSize(html)] // DERIVADO: ancho y alto mínimo de la hoja
+  const { zoom, setZoom, scale, deskRef } = useSheetZoom('design', 0.75, paper.width)
   const srcDoc = useMemo(() => {
     const design = toDesignHtml(loaded.html)
     return design.includes('</head>') ? design.replace('</head>', `${DESIGN_CSS}</head>`) : DESIGN_CSS + design
@@ -388,7 +395,13 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
     // Ctrl+Z / Ctrl+Y (y "Deshacer" del menú contextual) van a NUESTRA pila.
     doc.addEventListener('keydown', (e) => {
       const key = e.key.toLowerCase()
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || (key !== 'z' && key !== 'y')) return
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+      if (key === 'k') {
+        e.preventDefault() // si no, el navegador lo usa para su buscador
+        linkRef.current?.open()
+        return
+      }
+      if (key !== 'z' && key !== 'y') return
       e.preventDefault()
       travel(key === 'y' || e.shiftKey ? 1 : -1)
     })
@@ -397,10 +410,27 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
       e.preventDefault()
       travel(e.inputType === 'historyUndo' ? -1 : 1)
     })
+    // Tab / Shift+Tab = sangría. ❌ Capturar Tab sin salida deja atrapado a quien usa teclado.
+    // ✅ Tras Esc, el siguiente Tab (o Shift+Tab) hace lo nativo: sacar el foco del documento.
+    // Variable local y no estado: no pinta nada y vive lo mismo que este documento.
+    let leaving = false
+    doc.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') leaving = true
+      else if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (!leaving) {
+          e.preventDefault()
+          runAction({ type: 'indent', delta: e.shiftKey ? -1 : 1 })
+        }
+        leaving = false
+      } else if (e.key !== 'Shift') leaving = false
+    })
+    doc.addEventListener('mousedown', () => (leaving = false))
     selectImage(null) // documento nuevo: la imagen elegida ya no existe
     // nodeName y no `instanceof`: el iframe tiene sus propios constructores.
     doc.addEventListener('click', (e) => {
       const target = e.target as Element
+      // Editando, un enlace no se sigue (tampoco mientras el iframe está bloqueado por recargar).
+      if (target.closest('a[href], area[href]')) e.preventDefault()
       selectImage(target.nodeName === 'IMG' ? (target as HTMLImageElement) : null)
       const pageBreak = target.closest('[data-page-break]')
       if (pageBreak && !isStale() && window.confirm('¿Quitar este salto de página?')) {
@@ -492,18 +522,9 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   return (
     <div className="preview design-editor">
       <div className="preview-toolbar design-toolbar">
-        <FormatToolbar format={format} onAction={runAction} getRange={currentRange} />
-        <label>
-          Zoom{' '}
-          <select value={zoom} onChange={(e) => setZoom(Number(e.target.value))}>
-            {ZOOM_OPTIONS.map((z) => (
-              <option key={z} value={z}>
-                {Math.round(z * 100)}%
-              </option>
-            ))}
-          </select>
-        </label>
+        <FormatToolbar format={format} onAction={runAction} getRange={currentRange} onLink={() => linkRef.current?.open()} />
       </div>
+      <LinkDialog ref={linkRef} getRange={currentRange} onAction={runAction} />
 
       {imageWidth !== null && (
         <div className="image-size" role="toolbar" aria-label="Tamaño de la imagen">
@@ -521,8 +542,12 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
           <button type="button" onClick={() => placeImage('left')}>Izquierda</button>
           <button type="button" onClick={() => placeImage('center')}>Centro</button>
           <button type="button" onClick={() => placeImage('right')}>Derecha</button>
-          <button type="button" onClick={() => placeImage(-1)}>↑ Subir</button>
-          <button type="button" onClick={() => placeImage(1)}>↓ Bajar</button>
+          <button type="button" onClick={() => placeImage(-1)}>
+            <Icon name="arrowUp" /> Subir
+          </button>
+          <button type="button" onClick={() => placeImage(1)}>
+            <Icon name="arrowDown" /> Bajar
+          </button>
           <span className="toolbar-sep" />
           <button type="button" onClick={removeImage}>
             Quitar imagen
@@ -530,20 +555,24 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
         </div>
       )}
 
-      <div className="preview-desk">
-        <div className="preview-sheet" style={{ zoom, width: paper.width }}>
-          {/* Sin "allow-scripts": los <script> de la plantilla no corren. allow-same-origin:
-              necesario para que NOSOTROS (el padre) podamos editar y leer su documento. */}
-          <iframe
-            key={loaded.version}
-            ref={iframeRef}
-            title="Documento editable"
-            sandbox="allow-same-origin"
-            srcDoc={srcDoc}
-            onLoad={handleLoad}
-            style={{ height, minHeight: paper.height }}
-          />
+      {/* El Zoom flota sobre la mesa: así la barra de formato cabe en una fila. */}
+      <div className="desk-frame">
+        <div className="preview-desk" ref={deskRef}>
+          <div className="preview-sheet" style={{ zoom: scale, width: paper.width }}>
+            {/* Sin "allow-scripts": los <script> de la plantilla no corren. allow-same-origin:
+                necesario para que NOSOTROS (el padre) podamos editar y leer su documento. */}
+            <iframe
+              key={loaded.version}
+              ref={iframeRef}
+              title="Documento editable. Tab aplica sangría; para salir: Esc y luego Tab"
+              sandbox="allow-same-origin"
+              srcDoc={srcDoc}
+              onLoad={handleLoad}
+              style={{ height, minHeight: paper.height }}
+            />
+          </div>
         </div>
+        <ZoomSelect value={zoom} options={ZOOM_OPTIONS} onChange={setZoom} />
       </div>
     </div>
   )
@@ -575,8 +604,14 @@ function apply(doc: Document, range: Range, action: Exclude<FormatAction, { type
       return applyBlockStyle(doc, range, 'line-height', action.value)
     case 'list':
       return toggleList(doc, range, action.tag)
+    case 'indent':
+      return changeIndent(doc, range, action.delta)
     case 'clear':
       return clearFormat(doc, range)
+    case 'link':
+      return setLink(doc, range, action.url, action.label)
+    case 'unlink':
+      return removeLink(doc, range)
   }
 }
 

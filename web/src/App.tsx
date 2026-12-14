@@ -7,20 +7,23 @@
 import { TemplateEditorPage } from './feature/templates/TemplateEditorPage'
 import { ApiStatus } from './feature/health/ApiStatus'
 import { setTheme, useTheme } from './lib/theme'
+import { Icon } from './lib/Icon'
 
 function App() {
   const theme = useTheme()
 
   return (
     <main className="app app-html">
-      <header className="app-header">
-        <h1>Plantillas</h1>
-        <ApiStatus />
-        <button type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-          {theme === 'dark' ? '☀️ Claro' : '🌙 Oscuro'}
-        </button>
-      </header>
-      <TemplateEditorPage />
+      <TemplateEditorPage
+        headerEnd={
+          <>
+            <ApiStatus />
+            <button type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} /> {theme === 'dark' ? 'Claro' : 'Oscuro'}
+            </button>
+          </>
+        }
+      />
     </main>
   )
 }

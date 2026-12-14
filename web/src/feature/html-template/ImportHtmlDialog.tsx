@@ -8,6 +8,7 @@
 // - El diálogo NO toca el editor: entrega el HTML al padre con `onImport(html, mode)`.
 //   Si el padre no puede insertarlo, devuelve el motivo y el diálogo sigue abierto con el texto.
 import { useRef, useState, type ChangeEvent } from 'react'
+import { Icon } from '../../lib/Icon'
 
 export type ImportMode = 'replace' | 'insert'
 
@@ -17,7 +18,7 @@ type ImportHtmlDialogProps = {
 }
 
 const DEFAULT_HINT =
-  'Los textos {{clave}} se convierten en comodines. Lo que el editor no soporta (scripts, imágenes, enlaces, estilos) se descarta.'
+  'Los textos {{clave}} se convierten en variables. Lo que el editor no soporta (scripts, imágenes, enlaces, estilos) se descarta.'
 
 export function ImportHtmlDialog({ onImport, hint = DEFAULT_HINT }: ImportHtmlDialogProps) {
   // Referencia al <dialog> del DOM. Cambiar una ref NO provoca re-render.
@@ -59,7 +60,7 @@ export function ImportHtmlDialog({ onImport, hint = DEFAULT_HINT }: ImportHtmlDi
   return (
     <>
       <button type="button" onClick={open}>
-        Importar HTML
+        <Icon name="code" /> Importar HTML
       </button>
 
       <dialog ref={dialogRef} className="import-dialog">
@@ -78,7 +79,7 @@ export function ImportHtmlDialog({ onImport, hint = DEFAULT_HINT }: ImportHtmlDi
 
         {importError && (
           <p className="error" role="alert">
-            ⚠️ {importError}
+            <Icon name="warning" /> {importError}
           </p>
         )}
 

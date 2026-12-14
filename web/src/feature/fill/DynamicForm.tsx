@@ -17,6 +17,8 @@ import type { FormField, FormValues } from './formModel'
 import { ImportAlert } from './ImportAlert'
 import { hasData, type ImportProblem, type JsonImport } from './jsonImport'
 import { ListField } from './ListField'
+import { Icon } from '../../lib/Icon'
+import { plural } from '../../lib/plural'
 
 type DynamicFormProps = {
   // El useForm lo crea el PADRE (useTemplateForm): así la vista previa puede observar los
@@ -51,7 +53,7 @@ export function DynamicForm({
   // null = no hay alerta de importación. Antes del `return` de abajo: es un hook.
   const [importProblems, setImportProblems] = useState<ImportProblem[] | null>(null)
 
-  if (fields.length === 0) return <p className="muted">La plantilla no tiene comodines: no hay nada que rellenar.</p>
+  if (fields.length === 0) return <p className="muted">La plantilla no tiene variables: no hay nada que rellenar.</p>
 
   // reset(valores) reemplaza TODO el formulario de una vez (también las filas de las listas)
   // y la vista previa se entera por useWatch.
@@ -87,7 +89,7 @@ export function DynamicForm({
       {/* Arriba: en formularios largos se ve sin hacer scroll. */}
       <div className="form-actions">
         <button type="button" onClick={fillDummy}>
-          🎲 Rellenar con datos de prueba
+          <Icon name="dice" /> Rellenar con datos de prueba
         </button>
         <FillFromJsonDialog fields={fields} onFill={fillFromJson} />
       </div>
@@ -135,7 +137,7 @@ export function DynamicForm({
           Limpiar
         </button>
         {isSubmitted && !isValid && errorCount > 0 && (
-          <span className="error">⚠️ {errorCount} campo(s) con errores</span>
+          <span className="error"><Icon name="warning" /> {plural(errorCount, 'campo')} con errores</span>
         )}
       </div>
     </form>

@@ -742,3 +742,107 @@ guardar quedaba roto. `designDoc.ts` lo codifica en `data-hb-attrs` y lo repone 
 🔍 Pruébalo: predice el HTML (vista Dividido) al cambiar el tamaño de una palabra dos veces: ¿cuántos
 `<span>` hay? Con React Profiler, escribe y mira si `FormatToolbar` se renderiza en cada tecla. Selecciona
 dos celdas de la tabla, cambia el color y deshaz.
+
+## Sangría (vista Diseño, `indent.ts`)
+
+Entra por la misma puerta que el resto del formato: `FormatAction` -> `runAction` -> DOM del iframe. Un botón
+o una tecla = un paso de deshacer.
+
+- **Saber qué deshacer:** ❌ restar 36pt al margen que haya. ✅ `data-sangria` (pasos) y `data-sangria-base`
+  (lo escrito antes). Al volver a 0 queda el `style` de la plantilla.
+- **Medir en vez de adivinar el tope:** se aplica, se mide (`getBoundingClientRect`) y si no cabe se revierte.
+- **Listas:** la sangría es la estructura (`<ul>` dentro del `<li>` anterior). Los comentarios `hb:` mandan: se
+  mueve el bloque entero o nada.
+- **Párrafo sangrado -> lista:** la sangría pasa al `<ul>`. ❌ En cada `<li>`: Enter la clonaba y las
+  sublistas la sumaban.
+- `syncMarker` mira solo el texto de su viñeta, no el de las sublistas.
+- **Teclado:** el listener de `keydown` usa una variable local (`leaving`), no estado: no pinta nada.
+  ❌ Capturar Tab sin salida. ✅ Esc y luego Tab.
+
+🔍 Pruébalo: en Dividido, predice el HTML tras Tab en la segunda viñeta. ¿Y si hay un `{{#each}}` en medio?
+
+## Utilidades (`feature/utilities/`)
+
+Pestaña con subpestañas: el mismo patrón de `hidden` un nivel más abajo. El estado de cada herramienta sigue
+dentro de ella; `UtilitiesPage` solo guarda cuál se ve.
+
+## Carpeta local (`feature/local/`)
+
+- **El disco es estado externo**, como el servidor: `useQuery` para carpeta y lista, `useMutation` para elegir,
+  abrir y guardar. `networkMode: 'always'`.
+- **Origen en UNA sola pieza de estado:** `session = { id, local }` en `TemplateEditorPage`. Un documento local
+  tiene `id: null`, así que no existe camino hacia un `PUT`.
+- **Gesto del usuario:** el selector y `requestPermission` solo funcionan desde un clic.
+- **IndexedDB** guarda el handle (objeto, no texto); el permiso se vuelve a comprobar.
+- **Conflictos:** antes de escribir se relee el archivo y se compara con lo que había al abrirlo.
+- **Bytes:** `TextDecoder` con `fatal` e `ignoreBOM`; `file.text()` alteraría BOM y archivos no UTF-8.
+- **Barra plegable** (`TemplateBar`): plegada muestra destino, nombre y el botón principal; el resto se oculta con
+  `hidden` (no se desmonta) y la preferencia se guarda en `localStorage`.
+
+🔍 Pruébalo: abre un archivo, cámbialo con otro editor y pulsa Guardar. En DevTools → Application → IndexedDB
+mira qué se guardó.
+
+- **Destino ≠ origen:** `destination` es estado aparte; el botón (Crear, Guardar, Subir, Guardar en carpeta) se
+  DERIVA de comparar ambos.
+
+## Rellenar un archivo local (`fill/fillSource.ts`)
+
+- **Una forma común** (`FillSource`: id o null, versión, nombre, html, variables): el formulario no sabe si la
+  plantilla viene de la base o del disco. Solo `useTemplatePreview` y `useGeneratePdf` eligen el endpoint.
+- **Versión sin remontar el editor:** al guardar el archivo, el workspace avisa (`onLocalSaved`) y la sesión
+  sube `rev`. ❌ Subir `n`: es la `key` del editor y perdería vista, cursor y deshacer.
+- **Query key:** `['templates','preview','local', version, datos]`: la versión identifica el contenido sin meter
+  100 KB de HTML en la key.
+- **Permiso de la carpeta del documento:** `useFolderPermission(local.folder)`, no la elegida ahora.
+
+🔍 Pruébalo: abre un archivo, escribe sin guardar y mira «Rellenar». Guarda y predice qué se reinicia: ¿el
+formulario, el PDF ya generado, el cursor del editor? Mira en Network a qué URL va la petición.
+
+## Enlaces (`link.ts`, `LinkDialog.tsx`)
+
+- Misma puerta que el formato: `FormatAction` `link` / `unlink` → DOM del iframe → un paso de deshacer.
+- **Lista blanca de esquemas**, no negra. El servidor vuelve a sanear la salida: un dato `javascript:` en
+  `{{web}}` no llega al PDF.
+- **No romper la estructura:** un `<a>` por tramo seguido de textos y chips; nunca envuelve celdas, viñetas ni
+  comentarios `{{#each}}`. Un enlace tocado a medias se toma entero (sin `<a>` anidados).
+- **Diálogo fuera de la barra:** se abre por ref (`linkRef.current.open()`) desde el botón y desde Ctrl+K; lee
+  la selección en ese evento, no en un efecto.
+- **Vistas previas:** `target="_blank"` + sandbox sin `allow-popups` = el clic no hace nada.
+
+🔍 Pruébalo: selecciona dos celdas y crea un enlace; cuenta los `<a>` en Código. Deshaz una vez.
+
+## Corrección · Sangría en fragmentos
+
+❌ `body > div` como «hoja»: sin `.page`, la caja creada se trataba como hoja y cada Tab anidaba otra.
+✅ Contenedores: `.page`, encabezado, pie y el ÚNICO `<div>` que envuelve el documento (no la caja propia).
+
+## Correcciones · guardar, validar y previsualizar
+
+- **La base de «sin guardar» es el disco**, no lo que se intentó escribir: `writeDocument` devuelve `saved`.
+- **Validar antes de pedir:** `FillSource.problem` explica lo que la API rechazaría con un «Datos inválidos».
+- **HTML no se edita con regex ingenuas:** un `<a` puede estar dentro de un atributo. `inertLinks` usa
+  `DOMParser`; la vista previa usa un marcador de texto y pone el `<mark>` solo fuera de las etiquetas.
+- **CORS no protege al servidor:** un `POST` `text/plain` llega sin preflight; por eso la API exige JSON y Origin.
+
+🔍 Pruébalo: en la consola de otra web lanza un `fetch` `POST` a `:3000` y mira el estado en los logs.
+
+## Extra · Interfaz más amable (cabecera, barra, móvil, panel, iconos)
+
+- **Cabecera en una fila:** las pestañas y su estado siguen en `TemplateEditorPage`; `App` le pasa el final de la
+  cabecera como prop (`headerEnd`). ❌ Subir el estado `tab` a `App` solo por el diseño.
+- **Menú «Insertar / Importar»** (`InsertMenu.tsx`): los botones siguen siendo sus componentes, siempre montados.
+  ❌ `{open && children}`: se perderían el archivo en proceso, los avisos y el `<dialog>`. ✅ Cerrado, la caja
+  es `display: contents` y el CSS oculta solo los botones (menos el que tiene `aria-busy`).
+- **Zoom «Ajustar»** (`useSheetZoom.ts`): en estado solo la elección del usuario; el zoom aplicado se DERIVA
+  (`elegido ?? (estrecha ? 'fit' : el de siempre)`). La pantalla (`matchMedia`) entra con
+  `useSyncExternalStore`; el ancho de la mesa, con `ResizeObserver`. La elección se recuerda hasta recargar.
+- **Móvil:** el panel va debajo con `order` (mismo DOM: con teclado se recorre antes que el documento). La barra
+  de formato es una fila con scroll propio; sus desplegables son nativos y no se recortan.
+- **Interruptor obligatoria / opcional:** `role="switch"` + `aria-checked`, con el estado también en texto.
+- **Zona de soltar** (`FilePicker`): toda la caja es la `<label>` del input nativo, que sigue siendo enfocable.
+  ❌ `onDragLeave` sin mirar `relatedTarget`: parpadea al pasar por encima de los hijos.
+- **Iconos** (`lib/Icon.tsx`): un solo juego SVG con `currentColor` y `aria-hidden`; el nombre accesible lo
+  pone el botón. Un `<option>` no admite SVG: va solo el texto.
+
+🔍 Pruébalo: a 375 px elige 100% de zoom, cambia a Código y vuelve: ¿qué zoom queda? Abre «Insertar /
+Importar», elige un archivo inválido y predice dónde aparece el error con el menú ya cerrado.

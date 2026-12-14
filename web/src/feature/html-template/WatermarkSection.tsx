@@ -2,6 +2,7 @@
 // que hay en el HTML y avisa de cada cambio.
 import { ImageButton } from './ImageTools'
 import { DEFAULT_WATERMARK, type Horizontal, type Vertical, type Watermark } from './watermark'
+import { Icon } from '../../lib/Icon'
 
 const VERTICAL: [Vertical, string][] = [['top', 'Arriba'], ['middle', 'Medio'], ['bottom', 'Abajo']]
 const HORIZONTAL: [Horizontal, string][] = [['left', 'Izquierda'], ['center', 'Centro'], ['right', 'Derecha']]
@@ -14,7 +15,9 @@ type WatermarkSectionProps = {
 export function WatermarkSection({ watermark, onChange }: WatermarkSectionProps) {
   return (
     <details className="panel-card">
-      <summary>💧 Marca de agua</summary>
+      <summary>
+        <Icon name="drop" /> Marca de agua
+      </summary>
       <div className="variable-form">
         <p className="muted">Imagen transparente que sale en todas las hojas del PDF.</p>
         <ImageButton

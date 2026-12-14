@@ -2,6 +2,7 @@
 // Para un PDF antes pregunta cómo: texto editable o imagen idéntica.
 import { useRef, useState, type ChangeEvent } from 'react'
 import { importDocx, importPdf, type Imported, type PdfMode } from './importDocument'
+import { Icon } from '../../lib/Icon'
 
 type ImportDocumentButtonProps = {
   onImport: (html: string, fileName: string) => void
@@ -50,8 +51,8 @@ export function ImportDocumentButton({ onImport }: ImportDocumentButtonProps) {
 
   return (
     <>
-      <button type="button" disabled={busy} onClick={() => inputRef.current?.click()}>
-        {busy ? 'Importando…' : 'Importar Word / PDF'}
+      <button type="button" disabled={busy} aria-busy={busy || undefined} onClick={() => inputRef.current?.click()}>
+        <Icon name="upload" /> {busy ? 'Importando…' : 'Importar Word / PDF'}
       </button>
       <input ref={inputRef} type="file" accept=".docx,.pdf" hidden onChange={handleFile} />
       {message && (

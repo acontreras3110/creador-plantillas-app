@@ -284,7 +284,7 @@ export const withDataMapping = <T extends { html: string }>(t: T) => ({ ...t, da
  * - definido pero no usado  -> se descarta (el formulario solo pide lo necesario);
  * - clave definida dos veces -> 422.
  */
-export function prepareTemplate(rawHtml: string, definitions: TemplateVariable[]) {
+export function prepareTemplate(rawHtml: string, definitions: TemplateVariable[], { saving = true } = {}) {
   const seen = new Set<string>();
   for (const d of definitions) {
     if (seen.has(d.key)) throw new HttpError(422, `Variable duplicada: ${d.key}`, "variable_duplicada");
@@ -293,7 +293,9 @@ export function prepareTemplate(rawHtml: string, definitions: TemplateVariable[]
 
   const { html, elements, tags, attributes } = sanitizeWithStats(rawHtml);
   if (elements || attributes) {
-    log.warn("template.sanitize", "Saneado: contenido peligroso quitado al guardar", {
+    // Un borrador no se guarda y la vista previa lo manda a cada pausa: ahí solo en debug.
+    const message = `Saneado: contenido peligroso quitado ${saving ? "al guardar" : "de un borrador"}`;
+    log[saving ? "warn" : "debug"]("template.sanitize", message, {
       elementos: elements,
       atributos: attributes,
       etiquetas: tags.join(",") || undefined,

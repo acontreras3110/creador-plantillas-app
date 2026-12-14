@@ -51,6 +51,21 @@ export const generatePdf = (id: number, data: PdfInput['data'], signal?: AbortSi
   return apiFetch<PdfOut>(pdfPath(id), { method: 'POST', body: JSON.stringify(body), signal })
 }
 
+// ---------- Borradores que no están en la base (archivos locales) ----------
+// Mismo render y mismo PDF, pero la plantilla viaja en el cuerpo: la API la sanea y valida como al
+// guardar y NO la guarda.
+export type Draft = Pick<TemplateInput, 'name' | 'html' | 'variables'>
+
+export const generateDocumentPdf = ({ name, html, variables }: Draft, data: PdfInput['data'], signal?: AbortSignal) => {
+  const body: components['schemas']['DocumentPdfInput'] = { name, html, variables, data, formats: PDF_FORMATS }
+  return apiFetch<PdfOut>('/api/documents/pdf', { method: 'POST', body: JSON.stringify(body), signal })
+}
+
+export const renderDocument = ({ name, html, variables }: Draft, data: RenderInput['data'], signal?: AbortSignal) => {
+  const body: components['schemas']['DocumentRenderInput'] = { name, html, variables, data }
+  return apiFetch<RenderOut>('/api/documents/render', { method: 'POST', body: JSON.stringify(body), signal })
+}
+
 // ---------- Paso 7: vista previa ----------
 export type RenderOut = components['schemas']['RenderOut']
 

@@ -4,6 +4,7 @@
 // 🔑 Estado local: lo que se está escribiendo en este formulario no le importa a nadie más.
 import { useState, type FormEvent } from 'react'
 import { conditionSnippet, isValidValue, type ConditionCase } from './conditions'
+import { Icon } from '../../lib/Icon'
 
 type Row = ConditionCase & { id: number } // id estable para `key` (❌ key={index} al quitar filas)
 
@@ -39,7 +40,9 @@ export function ConditionForm({ variableKeys, onInsert, disabled = false }: Cond
 
   return (
     <details className="panel-card condition-form">
-      <summary>🔀 Condición (si / si no)</summary>
+      <summary>
+        <Icon name="branch" /> Condición (si / si no)
+      </summary>
       <form className="variable-form" onSubmit={handleSubmit}>
         <label>
           Variable

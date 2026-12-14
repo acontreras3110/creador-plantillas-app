@@ -105,6 +105,8 @@ describe("CRUD /api/templates", () => {
     expect((await byId.PUT(req("PUT", { name: "X", html: "" }), ctx(9999))).status).toBe(404);
     expect(Object.keys(buildOpenApi().paths)).toEqual([
       "/api/health",
+      "/api/documents/render",
+      "/api/documents/pdf",
       "/api/templates",
       "/api/templates/{id}",
       "/api/templates/{id}/render",

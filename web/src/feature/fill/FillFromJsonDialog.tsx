@@ -6,6 +6,7 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import type { FormField } from './formModel'
 import { parseJsonData, type JsonImport } from './jsonImport'
+import { Icon } from '../../lib/Icon'
 
 type FillFromJsonDialogProps = {
   fields: FormField[]
@@ -55,7 +56,7 @@ export function FillFromJsonDialog({ fields, onFill }: FillFromJsonDialogProps) 
     <>
       {/* type="button" en todos: el diálogo vive dentro del <form>. */}
       <button type="button" onClick={() => dialogRef.current?.showModal()}>
-        📥 Rellenar desde JSON
+        <Icon name="upload" /> Rellenar desde JSON
       </button>
 
       <dialog ref={dialogRef} className="import-dialog">
@@ -77,7 +78,7 @@ export function FillFromJsonDialog({ fields, onFill }: FillFromJsonDialogProps) 
         />
         {error && (
           <p className="error" role="alert">
-            ⚠️ {error}
+            <Icon name="warning" /> {error}
           </p>
         )}
 

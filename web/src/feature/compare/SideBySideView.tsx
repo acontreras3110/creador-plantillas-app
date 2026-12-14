@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { noTextMessage, type CompareResult } from './comparePdfs'
 import { sideSegments } from './textDiff'
+import { Icon } from '../../lib/Icon'
 
 export function SideBySideView({ result }: { result: CompareResult }) {
   const [onlyChanged, setOnlyChanged] = useState(true)
@@ -12,7 +13,7 @@ export function SideBySideView({ result }: { result: CompareResult }) {
     <section aria-label="Texto lado a lado">
       {(result.noTextA || result.noTextB) && (
         <p className="compare-warn" role="note">
-          ⚠️ {noTextMessage(result)}
+          <Icon name="warning" /> {noTextMessage(result)}
         </p>
       )}
       <label className="compare-check">

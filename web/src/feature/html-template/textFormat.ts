@@ -60,8 +60,8 @@ const BLOCKS = new Set(
 const STRUCTURES = new Set('TABLE TBODY THEAD TFOOT TR COLGROUP UL OL DL'.split(' '))
 const HIDDEN = 'style, script, title, template, [data-design-ui]'
 
-const isElement = (n: Node | null): n is HTMLElement => n?.nodeType === 1
-const isText = (n: Node | null): n is Text => n?.nodeType === 3
+export const isElement = (n: Node | null): n is HTMLElement => n?.nodeType === 1
+export const isText = (n: Node | null): n is Text => n?.nodeType === 3
 const isChip = (n: Node | null) => isElement(n) && n.matches('span[data-hb]')
 const isInline = (n: Node | null): n is HTMLElement => isElement(n) && INLINE.has(n.tagName) && !isChip(n) && !n.matches(HIDDEN)
 const isBlank = (n: Node) => isText(n) && !n.data.trim()
@@ -87,7 +87,7 @@ export function setStyle(el: Element, prop: string, value: string | null) {
   else el.removeAttribute('style')
 }
 
-function unwrap(el: Element) {
+export function unwrap(el: Element) {
   el.replaceWith(...el.childNodes)
 }
 
@@ -114,7 +114,7 @@ function isStylable(text: Text) {
   return inline(text.previousSibling) && inline(text.nextSibling)
 }
 
-function walkLeaves(node: Node, visit: (leaf: Node) => void) {
+export function walkLeaves(node: Node, visit: (leaf: Node) => void) {
   if (isChip(node)) return visit(node)
   if (isText(node)) {
     if (isStylable(node)) visit(node)
@@ -125,7 +125,7 @@ function walkLeaves(node: Node, visit: (leaf: Node) => void) {
 }
 
 /** Textos y chips que la selección toca de verdad (no los que solo roza en el borde). */
-function leavesIn(doc: Document, range: Range): Node[] {
+export function leavesIn(doc: Document, range: Range): Node[] {
   const leaves: Node[] = []
   if (range.collapsed) return leaves
   const root = chipOf(range.commonAncestorContainer) ?? range.commonAncestorContainer
@@ -141,7 +141,7 @@ function leavesIn(doc: Document, range: Range): Node[] {
 }
 
 /** Parte los textos de los extremos para que las hojas queden exactamente dentro. */
-function splitLeaves(doc: Document, source: Range): Node[] {
+export function splitLeaves(doc: Document, source: Range): Node[] {
   const range = source.cloneRange()
   const startChip = chipOf(range.startContainer)
   if (startChip) range.setStartBefore(startChip)
@@ -175,7 +175,7 @@ function isCovered(el: Element, leaves: Set<Node>): boolean {
 }
 
 /** Sube cada hoja hasta el elemento en línea más externo que quede cubierto, y agrupa hermanos. */
-function runsOf(leaves: Node[]): Node[][] {
+export function runsOf(leaves: Node[]): Node[][] {
   const set = new Set(leaves)
   const units: Node[] = []
   for (const leaf of leaves) {
@@ -192,14 +192,14 @@ function runsOf(leaves: Node[]): Node[][] {
   return runs
 }
 
-function wrap(doc: Document, nodes: Node[], tag: string): HTMLElement {
+export function wrap(doc: Document, nodes: Node[], tag: string): HTMLElement {
   const wrapper = doc.createElement(tag)
   nodes[0]!.parentNode!.insertBefore(wrapper, nodes[0]!)
   wrapper.append(...nodes)
   return wrapper
 }
 
-const computed = (el: Element) => el.ownerDocument.defaultView!.getComputedStyle(el)
+export const computed = (el: Element) => el.ownerDocument.defaultView!.getComputedStyle(el)
 
 /** Aplica la propiedad a las hojas (ya partidas). */
 function styleLeaves(doc: Document, leaves: Node[], prop: InlineProp, value: string) {
@@ -238,7 +238,7 @@ function styleLeaves(doc: Document, leaves: Node[], prop: InlineProp, value: str
 const MARKER_PROPS: InlineProp[] = ['font-size', 'font-family', 'color']
 
 /** Valor de `prop` tal cual está escrito en style="" (el.style lo reescribiría). */
-function styleOf(el: Element, prop: string): string | undefined {
+export function styleOf(el: Element, prop: string): string | undefined {
   for (const declaration of (el.getAttribute('style') ?? '').match(DECLARATION) ?? []) {
     const colon = declaration.indexOf(':')
     if (declaration.slice(0, colon).trim().toLowerCase() === prop) return declaration.slice(colon + 1).trim()
@@ -247,9 +247,17 @@ function styleOf(el: Element, prop: string): string | undefined {
 
 const itemsOf = (leaves: Node[]) => new Set(leaves.map((leaf) => leaf.parentElement!.closest('li')).filter((li) => li !== null))
 
-function syncMarker(li: Element) {
+/** Textos y chips de ESTA viñeta: los de sus sublistas son de otras viñetas. */
+function ownLeaves(li: Element): Node[] {
   const leaves: Node[] = []
-  walkLeaves(li, (leaf) => leaves.push(leaf))
+  walkLeaves(li, (leaf) => {
+    if (leaf.parentElement!.closest('li') === li) leaves.push(leaf)
+  })
+  return leaves
+}
+
+export function syncMarker(li: Element) {
+  const leaves = ownLeaves(li)
   if (!leaves.length) return
   for (const prop of MARKER_PROPS) {
     const values = leaves.map((leaf) => {
@@ -264,7 +272,7 @@ function syncMarker(li: Element) {
 
 // ❌ text-align mueve el texto, pero el número o la viñeta quedan fuera, pegados a la izquierda.
 // ✅ Centrado o a la derecha: list-style-position: inside, y viajan junto al texto.
-function alignMarker(li: Element) {
+export function alignMarker(li: Element) {
   const align = styleOf(li, 'text-align')
   if (align === undefined) return
   // Con un bloque dentro (<p>, sublista), "inside" dejaría el número solo en su línea.
@@ -284,18 +292,43 @@ function rangeAround(doc: Document, leaves: Node[]): Range {
   return range
 }
 
+// ---------- Sangría al entrar y salir de una lista (ver indent.ts) ----------
+
+/** Pasa la sangría añadida (margin-left + data-sangria) de `from` a `to`. */
+function moveIndent(from: Element, to: Element) {
+  setStyle(to, 'margin-left', styleOf(from, 'margin-left') ?? null)
+  to.setAttribute('data-sangria', from.getAttribute('data-sangria')!)
+  setStyle(from, 'margin-left', from.getAttribute('data-sangria-base'))
+  from.removeAttribute('data-sangria')
+  from.removeAttribute('data-sangria-base')
+}
+
+// ❌ Párrafos sangrados -> <li> sangrados: Enter clona el margen y cada sublista lo vuelve a sumar.
+// ✅ Si todos comparten sangría, es de la LISTA.
+function liftIndent(list: Element) {
+  const items = [...list.children]
+  const keys = items.map((li) => (li.hasAttribute('data-sangria') ? styleOf(li, 'margin-left') : undefined))
+  if (keys[0] === undefined || !keys.every((key) => key === keys[0])) return
+  moveIndent(items[0]!, list)
+  items.slice(1).forEach((li) => {
+    setStyle(li, 'margin-left', li.getAttribute('data-sangria-base'))
+    li.removeAttribute('data-sangria')
+    li.removeAttribute('data-sangria-base')
+  })
+}
+
 // ---------- Bloques ----------
 
 // Un bloque es un elemento (<p>, <td>...) o, si ese elemento mezcla texto suelto con otros
 // bloques (la hoja <div class="page">), el TRAMO de texto suelto donde está el punto.
-type Block = { el: HTMLElement; run?: undefined } | { el?: undefined; run: Node[] }
+export type Block = { el: HTMLElement; run?: undefined } | { el?: undefined; run: Node[] }
 
 const hasBlockChild = (el: Element) => [...el.children].some((c) => BLOCKS.has(c.tagName) || STRUCTURES.has(c.tagName))
 
 const breaksRun = (n: Node) =>
   n.nodeType === 8 || (isElement(n) && n.tagName !== 'IMG' && !isInline(n) && !isChip(n)) // comentario, bloque, <br>
 
-function blockOf(node: Node): Block | null {
+export function blockOf(node: Node): Block | null {
   let child: Node | null = null
   let current: Node | null = node
   while (current && !(isElement(current) && BLOCKS.has(current.tagName))) {
@@ -318,7 +351,7 @@ function leavesOfBlock(block: Block): Node[] {
 }
 
 /** Nodo donde está el cursor. */
-function cursorNode(range: Range): Node {
+export function cursorNode(range: Range): Node {
   const { startContainer: node, startOffset: offset } = range
   const chip = chipOf(node)
   if (chip) return chip
@@ -346,7 +379,7 @@ function blocksIn(doc: Document, range: Range): Block[] {
 }
 
 /** Recuerda la selección antes de mover nodos (moverlos la descoloca) y la repone. */
-function keepRange(doc: Document, range: Range) {
+export function keepRange(doc: Document, range: Range) {
   const { startContainer, startOffset, endContainer, endOffset } = range
   const replaced = new Map<Node, Node>()
   return {
@@ -524,6 +557,10 @@ export function toggleList(doc: Document, range: Range, tag: ListTag): Range | n
     for (const li of all.slice(from, to)) {
       if (!selected.has(li as HTMLLIElement)) continue
       const nodes = unlistItem(li, keep.replaced)
+      // La sangría de la lista se la lleva el párrafo que sale.
+      const paragraph = nodes.find((n): n is HTMLElement => isElement(n) && !n.hasAttribute('data-design-ui'))
+      if (paragraph && list.hasAttribute('data-sangria') && !paragraph.hasAttribute('data-sangria'))
+        moveIndent(list.cloneNode(false) as Element, paragraph)
       after.after(...nodes)
       after = nodes.at(-1) as ChildNode
       li.remove()
@@ -557,6 +594,7 @@ export function toggleList(doc: Document, range: Range, tag: ListTag): Range | n
       syncMarker(item)
       alignMarker(item)
     })
+    liftIndent(list)
     return keep.restore()
   }
 
@@ -639,8 +677,7 @@ export function clearFormat(doc: Document, range: Range): Range | null {
   // Viñetas seleccionadas enteras: se les quita lo que syncMarker les copió.
   const selected = new Set(leaves)
   for (const li of itemsOf(leaves)) {
-    const own: Node[] = []
-    walkLeaves(li, (leaf) => own.push(leaf))
+    const own = ownLeaves(li)
     if (own.every((leaf) => selected.has(leaf))) MARKER_PROPS.forEach((p) => setStyle(li, p, null))
   }
 
@@ -667,7 +704,7 @@ export function clearFormat(doc: Document, range: Range): Range | null {
 
 const same = <T>(values: T[]): T | undefined => (values.every((v) => v === values[0]) ? values[0] : undefined)
 
-const toPt = (px: string) => Math.round(parseFloat(px) * 0.75 * 10) / 10
+export const toPt = (px: string) => Math.round(parseFloat(px) * 0.75 * 10) / 10
 
 function toHex(color: string) {
   const [r = 0, g = 0, b = 0] = (color.match(/\d+(\.\d+)?/g) ?? []).map(Number)

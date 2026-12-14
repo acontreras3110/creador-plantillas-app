@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { CompareResult, PageResult } from './comparePdfs'
 import { useBlobUrl } from './useBlobUrl'
+import { Icon } from '../../lib/Icon'
 
 function PageImage({ blob, alt, title }: { blob: Blob; alt: string; title: string }) {
   const url = useBlobUrl(blob)
@@ -22,7 +23,7 @@ export function VisualView({ result }: { result: CompareResult }) {
     <section aria-label="Diferencias visuales">
       <div className="compare-pager">
         <button type="button" onClick={() => setIndex(index - 1)} disabled={index === 0}>
-          ← Anterior
+          <Icon name="chevronLeft" /> Anterior
         </button>
         <label>
           Página{' '}
@@ -35,17 +36,17 @@ export function VisualView({ result }: { result: CompareResult }) {
           </select>
         </label>
         <button type="button" onClick={() => setIndex(index + 1)} disabled={index >= result.pages.length - 1}>
-          Siguiente →
+          Siguiente <Icon name="chevronRight" />
         </button>
       </div>
       {page.sizeDiffers && (
         <p className="compare-warn" role="note">
-          ⚠️ Las páginas tienen distinto tamaño: se comparan sobre un lienzo común ({page.sizeLabel}) y el sobrante se rellena de blanco.
+          <Icon name="warning" /> Las páginas tienen distinto tamaño: se comparan sobre un lienzo común ({page.sizeLabel}) y el sobrante se rellena de blanco.
         </p>
       )}
       {(!page.existsA || !page.existsB) && (
         <p className="compare-warn" role="note">
-          ⚠️ Esta página solo existe en el PDF {page.existsA ? 'A' : 'B'}; el otro lado se muestra en blanco.
+          <Icon name="warning" /> Esta página solo existe en el PDF {page.existsA ? 'A' : 'B'}; el otro lado se muestra en blanco.
         </p>
       )}
       {/* key = página: las imágenes se recrean (y las URL anteriores se revocan) al cambiar. */}

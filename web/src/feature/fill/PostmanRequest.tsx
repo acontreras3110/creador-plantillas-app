@@ -14,6 +14,7 @@ import { CopyButton } from './CopyButton'
 import { blobOf } from './extractFormats'
 import { missingRequired, toPdfData, type FormField, type FormValues } from './formModel'
 import { useObjectUrl } from './useObjectUrl'
+import { Icon } from '../../lib/Icon'
 
 // Fuera del componente: identidad ESTABLE (es dependencia del efecto de useObjectUrl).
 const jsonBlob = blobOf('application/json')
@@ -47,14 +48,14 @@ export function PostmanRequest({ control, fields, templateId }: PostmanRequestPr
       </p>
       {missing.length > 0 && (
         <p className="result-notice" role="status">
-          ⚠️ Faltan datos obligatorios ({missing.map((f) => f.label).join(', ')}): la API responderá 422.
+          <Icon name="warning" /> Faltan datos obligatorios ({missing.map((f) => f.label).join(', ')}): la API responderá 422.
         </p>
       )}
       <div className="extracted-actions">
         <CopyButton text={json} label="Copiar JSON">
           {downloadUrl && (
             <a href={downloadUrl} download={filename} className="download">
-              ⬇ Descargar {filename}
+              <Icon name="download" /> Descargar {filename}
             </a>
           )}
         </CopyButton>

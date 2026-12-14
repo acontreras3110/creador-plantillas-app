@@ -1,6 +1,7 @@
 // Barra de formato de la vista Diseño. Solo PINTA el estado que le llega y pide cambios: quien
 // toca el documento del iframe es DesignEditor.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Icon, type IconName } from '../../lib/Icon'
 import { FONTS, MAX_SIZE, MIN_SIZE, type BlockTag, type FormatState, type ListTag } from './textFormat'
 
 export type FormatAction =
@@ -16,12 +17,16 @@ export type FormatAction =
   | { type: 'list'; tag: ListTag }
   | { type: 'lineHeight'; value: string }
   | { type: 'clear' }
+  | { type: 'indent'; delta: -1 | 1 }
+  | { type: 'link'; url: string; label: string } // label: texto si no hay selección
+  | { type: 'unlink' }
   | { type: 'pageBreak' }
 
 type FormatToolbarProps = {
   format: FormatState
   onAction: (action: FormatAction, options?: { range?: Range | null; focus?: boolean }) => void
-  getRange: () => Range | null // la selección del iframe AHORA (para el campo de tamaño)
+  getRange: () => Range | null // la selección del iframe AHORA (para el tamaño y los enlaces)
+  onLink: () => void // abre el diálogo de enlace
 }
 
 const BLOCK_OPTIONS: { value: BlockTag; label: string }[] = [
@@ -31,14 +36,14 @@ const BLOCK_OPTIONS: { value: BlockTag; label: string }[] = [
   { value: 'h3', label: 'Título 3' },
 ]
 const LINE_HEIGHTS = ['1', '1.15', '1.5', '2']
-const ALIGNS = [
-  { value: 'left', label: 'Alinear a la izquierda', text: '⯇' },
-  { value: 'center', label: 'Centrar', text: '≡' },
-  { value: 'right', label: 'Alinear a la derecha', text: '⯈' },
-  { value: 'justify', label: 'Justificar', text: '☰' },
+const ALIGNS: { value: string; label: string; icon: IconName }[] = [
+  { value: 'left', label: 'Alinear a la izquierda', icon: 'alignLeft' },
+  { value: 'center', label: 'Centrar', icon: 'alignCenter' },
+  { value: 'right', label: 'Alinear a la derecha', icon: 'alignRight' },
+  { value: 'justify', label: 'Justificar', icon: 'alignJustify' },
 ]
 
-export function FormatToolbar({ format, onAction, getRange }: FormatToolbarProps) {
+export function FormatToolbar({ format, onAction, getRange, onLink }: FormatToolbarProps) {
   // Lo que se está ESCRIBIENDO en el tamaño; null = se muestra el de la selección.
   const [draft, setDraft] = useState<string | null>(null)
   // ❌ Leer `draft` al aplicar: Enter devuelve el foco al documento y el blur llega ANTES de
@@ -76,18 +81,24 @@ export function FormatToolbar({ format, onAction, getRange }: FormatToolbarProps
   return (
     <div className="design-format" role="toolbar" aria-label="Formato">
       <div className="format-group">
-        <FormatButton label="Deshacer" text="↶" onClick={() => onAction({ type: 'history', direction: -1 })} />
-        <FormatButton label="Rehacer" text="↷" onClick={() => onAction({ type: 'history', direction: 1 })} />
+        <FormatButton label="Deshacer" title="Deshacer (Ctrl+Z)" onClick={() => onAction({ type: 'history', direction: -1 })}>
+          <Icon name="undo" />
+        </FormatButton>
+        <FormatButton label="Rehacer" title="Rehacer (Ctrl+Y)" onClick={() => onAction({ type: 'history', direction: 1 })}>
+          <Icon name="redo" />
+        </FormatButton>
       </div>
 
       <div className="format-group">
         <select
+          className="format-block"
           aria-label="Estilo de párrafo"
           title="Estilo de párrafo"
           value={format.block}
           onChange={(e) => onAction({ type: 'block', tag: e.target.value as BlockTag })}
         >
-          {format.block === '' && <option value="">—</option>}
+          {/* Sin un valor único (o sin cursor): se ve el NOMBRE del desplegable. */}
+          {format.block === '' && <option value="">Estilo</option>}
           {BLOCK_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -107,7 +118,7 @@ export function FormatToolbar({ format, onAction, getRange }: FormatToolbarProps
           {/* Fuente de la plantilla que no está en la lista: se muestra, no se puede elegir. */}
           {!knownFont && (
             <option value={format.font} disabled>
-              {format.font || '—'}
+              {format.font || 'Fuente'}
             </option>
           )}
           {FONTS.map((f) => (
@@ -116,39 +127,59 @@ export function FormatToolbar({ format, onAction, getRange }: FormatToolbarProps
             </option>
           ))}
         </select>
-      </div>
-
-      <div className="format-group" title="Tamaño de la fuente (pt)">
-        <FormatButton label="Reducir tamaño" text="−" onClick={() => onAction({ type: 'step', delta: -1 })} />
-        <input
-          type="number"
-          className="format-size"
-          aria-label="Tamaño de la fuente en puntos"
-          min={MIN_SIZE}
-          max={MAX_SIZE}
-          step="any"
-          value={draft ?? format.size ?? ''}
-          onFocus={() => (rangeRef.current = getRange()?.cloneRange() ?? null)}
-          onChange={(e) => write(e.target.value)}
-          // Con un respiro: si saliste pinchando en el documento, que el cursor llegue primero.
-          onBlur={() => setTimeout(() => commitSize(false))}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') commitSize(true)
-            if (e.key === 'Escape') write(null)
-          }}
-        />
-        <FormatButton label="Aumentar tamaño" text="+" onClick={() => onAction({ type: 'step', delta: 1 })} />
+        <span className="format-stepper" title="Tamaño de la fuente (pt)">
+          <FormatButton label="Reducir tamaño" onClick={() => onAction({ type: 'step', delta: -1 })}>
+            <Icon name="minus" />
+          </FormatButton>
+          <input
+            type="number"
+            className="format-size"
+            aria-label="Tamaño de la fuente en puntos"
+            placeholder="Tamaño"
+            min={MIN_SIZE}
+            max={MAX_SIZE}
+            step="any"
+            value={draft ?? format.size ?? ''}
+            onFocus={() => (rangeRef.current = getRange()?.cloneRange() ?? null)}
+            onChange={(e) => write(e.target.value)}
+            // Con un respiro: si saliste pinchando en el documento, que el cursor llegue primero.
+            onBlur={() => setTimeout(() => commitSize(false))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commitSize(true)
+              if (e.key === 'Escape') write(null)
+            }}
+          />
+          <FormatButton label="Aumentar tamaño" onClick={() => onAction({ type: 'step', delta: 1 })}>
+            <Icon name="plus" />
+          </FormatButton>
+        </span>
       </div>
 
       <div className="format-group">
-        <FormatButton label="Negrita" text="B" active={format.bold} onClick={() => onAction({ type: 'exec', command: 'bold' })} />
-        <FormatButton label="Cursiva" text="I" active={format.italic} onClick={() => onAction({ type: 'exec', command: 'italic' })} />
+        <FormatButton
+          label="Negrita"
+          title="Negrita (Ctrl+B)"
+          active={format.bold}
+          onClick={() => onAction({ type: 'exec', command: 'bold' })}
+        >
+          <b>B</b>
+        </FormatButton>
+        <FormatButton
+          label="Cursiva"
+          title="Cursiva (Ctrl+I)"
+          active={format.italic}
+          onClick={() => onAction({ type: 'exec', command: 'italic' })}
+        >
+          <i>I</i>
+        </FormatButton>
         <FormatButton
           label="Subrayado"
-          text="U"
+          title="Subrayado (Ctrl+U)"
           active={format.underline}
           onClick={() => onAction({ type: 'exec', command: 'underline' })}
-        />
+        >
+          <u>U</u>
+        </FormatButton>
         <input
           ref={colorInputRef}
           type="color"
@@ -159,25 +190,42 @@ export function FormatToolbar({ format, onAction, getRange }: FormatToolbarProps
           value={format.color}
           onChange={(e) => onAction({ type: 'color', color: e.target.value }, { focus: false })}
         />
-        <FormatButton label="Quitar formato" text="⌫ Formato" onClick={() => onAction({ type: 'clear' })} />
+        <FormatButton label="Quitar formato" onClick={() => onAction({ type: 'clear' })}>
+          <Icon name="clear" />
+        </FormatButton>
       </div>
 
       <div className="format-group">
         {ALIGNS.map((a) => (
-          <FormatButton
-            key={a.value}
-            label={a.label}
-            text={a.text}
-            active={format.align === a.value}
-            onClick={() => onAction({ type: 'align', align: a.value })}
-          />
+          <FormatButton key={a.value} label={a.label} active={format.align === a.value} onClick={() => onAction({ type: 'align', align: a.value })}>
+            <Icon name={a.icon} />
+          </FormatButton>
         ))}
       </div>
 
       <div className="format-group">
-        <FormatButton label="Lista con viñetas" text="•≡" active={format.list === 'ul'} onClick={() => onAction({ type: 'list', tag: 'ul' })} />
-        <FormatButton label="Lista numerada" text="1.≡" active={format.list === 'ol'} onClick={() => onAction({ type: 'list', tag: 'ol' })} />
+        <FormatButton label="Lista con viñetas" active={format.list === 'ul'} onClick={() => onAction({ type: 'list', tag: 'ul' })}>
+          <Icon name="bulletList" />
+        </FormatButton>
+        <FormatButton label="Lista numerada" active={format.list === 'ol'} onClick={() => onAction({ type: 'list', tag: 'ol' })}>
+          <Icon name="numberList" />
+        </FormatButton>
+        <FormatButton
+          label="Disminuir sangría"
+          title="Disminuir sangría (Shift+Tab). Para salir del documento con el teclado: Esc y luego Tab"
+          onClick={() => onAction({ type: 'indent', delta: -1 })}
+        >
+          <Icon name="outdent" />
+        </FormatButton>
+        <FormatButton
+          label="Aumentar sangría"
+          title="Aumentar sangría (Tab). Para salir del documento con el teclado: Esc y luego Tab"
+          onClick={() => onAction({ type: 'indent', delta: 1 })}
+        >
+          <Icon name="indent" />
+        </FormatButton>
         <select
+          className="format-line"
           aria-label="Interlineado"
           title="Interlineado"
           value={format.lineHeight}
@@ -185,7 +233,7 @@ export function FormatToolbar({ format, onAction, getRange }: FormatToolbarProps
         >
           {!knownHeight && (
             <option value={format.lineHeight} disabled>
-              ↕ {format.lineHeight || '—'}
+              {format.lineHeight ? `↕ ${format.lineHeight}` : 'Interlineado'}
             </option>
           )}
           {LINE_HEIGHTS.map((h) => (
@@ -196,25 +244,32 @@ export function FormatToolbar({ format, onAction, getRange }: FormatToolbarProps
         </select>
       </div>
 
-      <FormatButton label="Insertar salto de página" text="⤓ Salto de página" onClick={() => onAction({ type: 'pageBreak' })} />
+      <div className="format-group">
+        <FormatButton label="Enlace" title="Crear, editar o quitar un enlace (Ctrl+K)" onClick={onLink}>
+          <Icon name="link" />
+        </FormatButton>
+        <FormatButton label="Insertar salto de página" onClick={() => onAction({ type: 'pageBreak' })}>
+          <Icon name="pageBreak" />
+        </FormatButton>
+      </div>
     </div>
   )
 }
 
-type FormatButtonProps = { label: string; text: string; onClick: () => void; active?: boolean }
+type FormatButtonProps = { label: string; title?: string; children: ReactNode; onClick: () => void; active?: boolean }
 
-function FormatButton({ label, text, onClick, active }: FormatButtonProps) {
+function FormatButton({ label, title = label, children, onClick, active }: FormatButtonProps) {
   return (
     <button
       type="button"
-      title={label}
+      title={title}
       aria-label={label}
       aria-pressed={active} // undefined en los botones que no son de "encendido/apagado"
       // mousedown + preventDefault: el clic NO quita el foco/selección del iframe.
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
     >
-      {text}
+      {children}
     </button>
   )
 }

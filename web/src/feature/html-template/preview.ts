@@ -26,9 +26,23 @@ function conditionBox(label: string, content: string) {
   return `<${tag} class="__hb-cond"><span class="__hb-cond-label">${label}</span>${content}</${tag}>`
 }
 
-function marker(text: string) {
-  // SafeString = "este HTML es seguro, no lo escapes". El texto sí lo escapamos.
-  return new hb.SafeString(`<mark class="__hb-var">${hb.escapeExpression(text)}</mark>`)
+// El marcador es TEXTO con dos caracteres de uso privado; el <mark> se pone después de renderizar,
+// cuando ya se sabe si cayó en el texto o dentro de una etiqueta.
+// ❌ <mark> directamente: en href="https://x/{{id}}" (o sin comillas) rompía el atributo.
+const marker = (text: string) => `\uE000${text}\uE001`
+
+// Comentario | <style>, <script>, <title>, <textarea> enteros | etiqueta | marcador en el texto.
+// En una etiqueta, las comillas solo cuentan detrás de "=" (title=d'Or no abre una cadena).
+const ATTRIBUTES = String.raw`(?:[^>=]|=\s*"[^"]*"|=\s*'[^']*'|=(?!\s*["']))*`
+const PIECES = new RegExp(
+  String.raw`<!--[\s\S]*?-->|<(style|script|title|textarea)\b${ATTRIBUTES}>[\s\S]*?<\/\1\s*>|<[a-z/!]${ATTRIBUTES}>|\uE000([^\uE000\uE001]*)\uE001`,
+  'gi',
+)
+
+function highlight(html: string) {
+  return html.replace(PIECES, (piece: string, _raw: string | undefined, name: string | undefined) =>
+    name === undefined ? piece.replace(/[\uE000\uE001]/g, '') : `<mark class="__hb-var">${name}</mark>`,
+  )
 }
 
 /** Datos de ejemplo: cada variable -> marcador; cada lista -> 1 elemento de ejemplo. */
@@ -65,7 +79,7 @@ export type PreviewResult = { ok: true; html: string } | { ok: false; error: str
 export function renderPreview(template: string, variables: DetectedVariable[]): PreviewResult {
   try {
     const render = hb.compile(template)
-    const output = render(buildMarkerData(variables))
+    const output = highlight(render(buildMarkerData(variables)))
     // Inyectar los estilos de la vista previa al final del <head> (o al principio si no hay).
     const html = output.includes('</head>')
       ? output.replace('</head>', `${PREVIEW_CSS}</head>`)
