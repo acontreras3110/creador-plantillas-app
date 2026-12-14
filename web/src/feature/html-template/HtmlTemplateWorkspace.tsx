@@ -31,20 +31,25 @@ import { readMargins, writeMargins } from './margins'
 import { readPageSize, writePageSize } from './pageSize'
 import { renderPreview } from './preview'
 import { readWatermark, writeWatermark } from './watermark'
+import { LocalFolderBar } from '../local/LocalFolderBar'
+import { htmlFileName, supportsLocalFolders, type LocalDocument, type LocalSource } from '../local/localFolder'
+import { useFolderAction, useLocalFolder, useOpenLocal, useSaveLocal } from '../local/queries'
 import { labelFromKey } from '../template/types'
 import { useTheme } from '../../lib/theme'
 import type { TemplateInput } from '../templates/api'
 import { toPath, toText } from '../templates/folders'
 import { useDeleteTemplate, useSaveTemplate } from '../templates/queries'
-import { TemplateBar } from '../templates/TemplateBar'
+import { TemplateBar, type Destination } from '../templates/TemplateBar'
 
 /** Lo que se edita (y se guarda) de una plantilla. Un `Template` de la API también encaja. */
 export type TemplateDraft = TemplateInput
 
 type HtmlTemplateWorkspaceProps = {
   templateId: number | null // null = aún no existe en la API
+  local?: LocalSource //         abierto desde un archivo (entonces templateId es null)
   initial: TemplateDraft //      solo se lee al MONTAR (el padre usa `key` para reiniciar)
   onOpen: (id: number | null) => void
+  onOpenLocal: (document: LocalDocument) => void
 }
 
 const requiredMap = (d: TemplateDraft) => Object.fromEntries(d.variables.map((v) => [v.key, v.required]))
@@ -61,8 +66,10 @@ const VIEWS: { value: View; label: string }[] = [
 // Extensiones de CodeMirror creadas UNA vez (fuera del componente): si se crearan en
 // cada render, CodeMirror se reconfiguraría a cada tecla.
 const codeExtensions = [htmlLanguage()]
+// Último destino elegido para los documentos nuevos.
+const DESTINATION_KEY = 'storage-destination'
 
-export function HtmlTemplateWorkspace({ templateId, initial, onOpen }: HtmlTemplateWorkspaceProps) {
+export function HtmlTemplateWorkspace({ templateId, local, initial, onOpen, onOpenLocal }: HtmlTemplateWorkspaceProps) {
   // Estado inicial desde la prop: useState solo usa `initial` en el PRIMER render.
   const [name, setName] = useState(initial.name)
   // Se guarda lo que se escribe ("a > b"); la ruta ("a/b") se DERIVA con toPath.
@@ -79,6 +86,17 @@ export function HtmlTemplateWorkspace({ templateId, initial, onOpen }: HtmlTempl
   const theme = useTheme()
   const save = useSaveTemplate()
   const remove = useDeleteTemplate()
+  const localFolder = useLocalFolder()
+  const folderAction = useFolderAction()
+  // Un documento abierto empieza apuntando a SU origen (así «Guardar» no lo manda a otro sitio
+  // sin querer). Uno nuevo usa lo último que elegiste.
+  const [destination, setDestination] = useState<Destination>(() => {
+    if (local) return 'local'
+    if (templateId !== null || !supportsLocalFolders()) return 'db'
+    return localStorage.getItem(DESTINATION_KEY) === 'local' ? 'local' : 'db'
+  })
+  const openFile = useOpenLocal()
+  const saveFile = useSaveLocal()
 
   // Instancias de los dos editores, para "insertar en el cursor" desde el panel.
   const codeViewRef = useRef<EditorView | null>(null)
@@ -151,22 +169,31 @@ export function HtmlTemplateWorkspace({ templateId, initial, onOpen }: HtmlTempl
     setHtml(next)
   }
 
-  function guardedOpen(id: number | null) {
-    if (id === templateId && id !== null) return
+  function canDiscard() {
     designRef.current?.flush() // si cancelas el aviso, lo escrito ya está en `html`
-    if (isDirty && !window.confirm('Hay cambios sin guardar. ¿Descartarlos?')) return
-    onOpen(id)
+    return !isDirty || window.confirm('Hay cambios sin guardar. ¿Descartarlos?')
   }
 
-  function handleSave() {
+  function guardedOpen(id: number | null) {
+    if (id === templateId && id !== null) return
+    if (canDiscard()) onOpen(id)
+  }
+
+  function guardedOpenLocal(source: LocalSource) {
+    if (local && source.folder.id === local.folder.id && source.fileName === local.fileName) return
+    if (canDiscard()) openFile.mutate(source, { onSuccess: onOpenLocal })
+  }
+
+  /** Lo que se guarda AHORA (en la base o en un archivo); null = Handlebars a medio escribir. */
+  function currentDraft(): TemplateInput | null {
     // ❌ `html` a secas: no incluye lo escrito en Diseño hace menos de 300 ms.
     const latest = designRef.current?.flush() ?? html
     // ❌ Usar `variables` (del valor DIFERIDO): puede ir 1 tecla por detrás del html.
     // ✅ Analizar el html ACTUAL en el momento de guardar (evento = valor fresco).
     const current = analyzeTemplate(latest)
-    if (!current.ok) return
+    if (!current.ok) return null
     const labels = Object.fromEntries(saved.variables.map((v) => [v.key, v.label]))
-    const input: TemplateInput = {
+    return {
       name: name.trim(),
       folder: toPath(folder),
       html: latest,
@@ -176,7 +203,12 @@ export function HtmlTemplateWorkspace({ templateId, initial, onOpen }: HtmlTempl
         required: isRequired(v.key),
       })),
     }
+  }
 
+  /** Base de datos: PUT si vino de ella; POST si es nueva o se sube desde un archivo. */
+  function saveToDatabase() {
+    const input = currentDraft()
+    if (!input) return
     save.mutate(
       { id: templateId, input },
       {
@@ -194,6 +226,63 @@ export function HtmlTemplateWorkspace({ templateId, initial, onOpen }: HtmlTempl
         },
       },
     )
+  }
+
+  /** El mismo archivo que se abrió. Nunca llega a la API. */
+  function saveToFile(source: LocalSource) {
+    const draft = currentDraft()
+    if (!draft) return
+    saveFile.mutate(
+      { ...source, draft, expected: saved.html, confirm: (message) => window.confirm(message) },
+      {
+        onSuccess: (written) => {
+          if (!written) return
+          setSaved(draft)
+          setName((now) => (now.trim() === draft.name ? draft.name : now))
+        },
+      },
+    )
+  }
+
+  /** Archivo NUEVO en la carpeta. */
+  function saveAsFile() {
+    const target = localFolder.data
+    const draft = currentDraft()
+    if (!target || !draft) return
+    const typed = window.prompt(`Nombre del archivo en la carpeta «${target.handle.name}»`, htmlFileName(draft.name))
+    if (typed === null) return
+    const fileName = htmlFileName(typed)
+    saveFile.mutate(
+      { folder: target, fileName, draft, expected: null, confirm: (message) => window.confirm(message) },
+      {
+        onSuccess: (written) => {
+          // Se pasa a trabajar con el archivo. La plantilla de la base (si la había) no cambia.
+          if (written) onOpenLocal({ folder: target, fileName, draft })
+        },
+      },
+    )
+  }
+
+  const readyFolder = localFolder.data?.permission === 'granted'
+
+  function changeDestination(next: Destination) {
+    localStorage.setItem(DESTINATION_KEY, next)
+    setDestination(next)
+  }
+
+  function handleSave() {
+    if (destination === 'local') {
+      if (local) saveToFile(local)
+      else saveAsFile()
+    } else if (local) handleUpload()
+    else saveToDatabase()
+  }
+
+  function handleUpload() {
+    designRef.current?.flush()
+    const warning = 'Los cambios sin guardar irán a la base de datos, pero el archivo local se quedará sin ellos. ¿Continuar?'
+    if (isDirty && !window.confirm(warning)) return
+    saveToDatabase()
   }
 
   function handleDelete() {
@@ -238,15 +327,41 @@ export function HtmlTemplateWorkspace({ templateId, initial, onOpen }: HtmlTempl
   return (
     <>
       <TemplateBar
+        localBar={
+          <LocalFolderBar current={local} onOpen={guardedOpenLocal} openError={openFile.error?.message ?? null} />
+        }
         templateId={templateId}
+        localPath={local ? `${local.folder.handle.name}/${local.fileName}` : null}
+        destination={destination}
+        onDestinationChange={changeDestination}
+        folderName={localFolder.data?.handle.name ?? null}
+        folderSupported={supportsLocalFolders()}
+        onFolderRequest={
+          destination === 'local' && !readyFolder
+            ? () =>
+                folderAction.mutate(
+                  localFolder.data ? { type: 'allow', handle: localFolder.data.handle } : { type: 'pick' },
+                )
+            : undefined
+        }
+        onSaveAsFile={local && destination === 'local' && readyFolder ? saveAsFile : undefined}
         name={name}
         onNameChange={setName}
         folder={folder}
         onFolderChange={setFolder}
         isDirty={isDirty}
-        canSave={isDirty && name.trim() !== '' && analysis.ok && !tooBig}
-        isSaving={save.isPending}
-        saveError={save.error?.message ?? remove.error?.message ?? null}
+        // En un archivo no hace falta nombre ni hay límite de tamaño. Cambiar de destino
+        // permite guardar aunque no haya cambios (es llevar el documento al otro sitio).
+        canSave={
+          analysis.ok &&
+          (destination === 'local'
+            ? readyFolder && (isDirty || templateId !== null)
+            : (isDirty || local !== undefined) && name.trim() !== '' && !tooBig)
+        }
+        isSaving={save.isPending || saveFile.isPending}
+        saveError={
+          save.error?.message ?? saveFile.error?.message ?? folderAction.error?.message ?? remove.error?.message ?? null
+        }
         onSave={handleSave}
         onOpen={guardedOpen}
         onDelete={handleDelete}

@@ -16,6 +16,7 @@ export type FormatAction =
   | { type: 'list'; tag: ListTag }
   | { type: 'lineHeight'; value: string }
   | { type: 'clear' }
+  | { type: 'indent'; delta: -1 | 1 }
   | { type: 'pageBreak' }
 
 type FormatToolbarProps = {
@@ -177,6 +178,18 @@ export function FormatToolbar({ format, onAction, getRange }: FormatToolbarProps
       <div className="format-group">
         <FormatButton label="Lista con viñetas" text="•≡" active={format.list === 'ul'} onClick={() => onAction({ type: 'list', tag: 'ul' })} />
         <FormatButton label="Lista numerada" text="1.≡" active={format.list === 'ol'} onClick={() => onAction({ type: 'list', tag: 'ol' })} />
+        <FormatButton
+          label="Disminuir sangría"
+          title="Disminuir sangría (Shift+Tab). Para salir del documento con el teclado: Esc y luego Tab"
+          text="⇤"
+          onClick={() => onAction({ type: 'indent', delta: -1 })}
+        />
+        <FormatButton
+          label="Aumentar sangría"
+          title="Aumentar sangría (Tab). Para salir del documento con el teclado: Esc y luego Tab"
+          text="⇥"
+          onClick={() => onAction({ type: 'indent', delta: 1 })}
+        />
         <select
           aria-label="Interlineado"
           title="Interlineado"
@@ -201,13 +214,13 @@ export function FormatToolbar({ format, onAction, getRange }: FormatToolbarProps
   )
 }
 
-type FormatButtonProps = { label: string; text: string; onClick: () => void; active?: boolean }
+type FormatButtonProps = { label: string; title?: string; text: string; onClick: () => void; active?: boolean }
 
-function FormatButton({ label, text, onClick, active }: FormatButtonProps) {
+function FormatButton({ label, title = label, text, onClick, active }: FormatButtonProps) {
   return (
     <button
       type="button"
-      title={label}
+      title={title}
       aria-label={label}
       aria-pressed={active} // undefined en los botones que no son de "encendido/apagado"
       // mousedown + preventDefault: el clic NO quita el foco/selección del iframe.

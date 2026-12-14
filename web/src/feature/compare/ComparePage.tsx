@@ -1,4 +1,4 @@
-// Pestaña «Comparar PDF»: dos archivos del usuario, comparados SIN subirlos a ningún servidor.
+// Utilidades › «Comparar PDF»: dos archivos del usuario, comparados SIN subirlos a ningún servidor.
 //
 // 🔑 Proceso async cancelable (lo que más importa aquí):
 //   - Cada comparación tiene su AbortController en un ref (no es estado: no pinta nada).

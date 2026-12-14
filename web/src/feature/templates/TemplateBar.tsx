@@ -4,6 +4,7 @@
 // pide por su cuenta es la LISTA de plantillas: solo esta barra la usa -> la query vive
 // aquí (colocation). Si otro componente la necesitara, useTemplates() devuelve la MISMA
 // caché: no se duplica la petición.
+import { useState, type ReactNode } from 'react'
 import { allPaths, buildTree, toText } from './folders'
 import { useTemplates } from './queries'
 import { TemplatePicker } from './TemplatePicker'
@@ -22,7 +23,20 @@ type TemplateBarProps = {
   onOpen: (id: number | null) => void
   onDelete: () => void
   isDeleting: boolean
+  localPath: string | null // "carpeta/archivo.html" si se abrió de un archivo
+  destination: Destination // a dónde va el botón principal
+  onDestinationChange: (destination: Destination) => void
+  folderName: string | null // carpeta elegida (aunque falte el permiso)
+  folderSupported: boolean
+  onFolderRequest?: () => void // elegir carpeta o dar permiso, si hace falta
+  onSaveAsFile?: () => void // «Guardar como…» de un archivo ya abierto
+  localBar: ReactNode // sección «Carpeta local», dentro de la parte plegable
 }
+
+export type Destination = 'db' | 'local'
+
+// Preferencia del navegador: se recuerda plegada o abierta (la barra se remonta al abrir otra plantilla).
+const OPEN_KEY = 'document-bar-open'
 
 export function TemplateBar({
   templateId,
@@ -38,12 +52,84 @@ export function TemplateBar({
   onOpen,
   onDelete,
   isDeleting,
+  localPath,
+  destination,
+  onDestinationChange,
+  folderName,
+  folderSupported,
+  onFolderRequest,
+  onSaveAsFile,
+  localBar,
 }: TemplateBarProps) {
   const templates = useTemplates()
   const tree = buildTree(templates.data ?? []) // DERIVADO de la lista
+  const [open, setOpen] = useState(() => localStorage.getItem(OPEN_KEY) === '1')
 
+  function toggle() {
+    localStorage.setItem(OPEN_KEY, open ? '0' : '1')
+    setOpen(!open)
+  }
+
+  // Origen: dónde está hoy el documento. Destino: a dónde lo mandará el botón principal.
+  const origin: Destination | null = localPath ? 'local' : templateId !== null ? 'db' : null
+  const action =
+    origin === null ? 'Crear' : origin === destination ? 'Guardar' : destination === 'db' ? 'Subir' : 'Guardar en carpeta'
+  const hint =
+    destination === 'local'
+      ? localPath
+        ? `💻 Archivo local: ${localPath} · «Guardar» escribe en ese archivo`
+        : `💻 «${action}» crea un archivo en la carpeta${templateId === null ? '' : '; la plantilla de la base no cambia'}`
+      : localPath
+        ? '🗄️ «Subir» crea una plantilla nueva en la base de datos; el archivo no cambia'
+        : templateId === null
+          ? '🆕 Documento nuevo · «Crear» lo guarda en la base de datos'
+          : '🗄️ Base de datos · «Guardar» actualiza la plantilla guardada'
+
+  // Plegada queda UNA fila: destino, nombre, estado y el botón. Los errores, siempre visibles.
   return (
     <div className="template-bar">
+      <button type="button" aria-expanded={open} onClick={toggle} title="Abrir plantillas y archivos, sección y carpeta">
+        📂 Abrir {open ? '▾' : '▸'}
+      </button>
+      <select
+        aria-label="Dónde guardar"
+        title={hint}
+        value={destination}
+        onChange={(e) => onDestinationChange(e.target.value as Destination)}
+      >
+        <option value="db">🗄️ Base de datos</option>
+        <option value="local" disabled={!folderSupported}>
+          {folderSupported ? `💻 Carpeta ${folderName ? `«${folderName}»` : 'local'}` : '💻 Carpeta local (solo Chrome/Edge)'}
+        </option>
+      </select>
+      {onFolderRequest && (
+        <button type="button" onClick={onFolderRequest}>
+          {folderName ? 'Permitir acceso' : 'Elegir carpeta'}
+        </button>
+      )}
+      <input
+        className="template-name"
+        aria-label="Nombre de la plantilla"
+        placeholder="Nombre de la plantilla"
+        value={name}
+        maxLength={150}
+        onChange={(e) => onNameChange(e.target.value)}
+      />
+
+      {/* Estado DERIVADO (nadie hace setIsDirty): se calcula comparando con lo guardado. */}
+      <span className={`save-status ${isDirty ? 'dirty' : ''}`}>
+        {isSaving ? 'Guardando…' : isDirty ? '● Sin guardar' : templateId === null && !localPath ? '' : '✓ Guardado'}
+      </span>
+
+      <button type="button" className="primary" onClick={onSave} disabled={!canSave || isSaving}>
+        {action}
+      </button>
+      {saveError && <span className="error">⚠️ {saveError}</span>}
+
+      {/* hidden y no {open && ...}: la sección local sigue montada (listado y errores intactos). */}
+      <div className="bar-extra" hidden={!open}>
+      {/* De dónde viene el documento y, por tanto, a dónde va «Guardar». */}
+      <p className={`origin ${destination === 'local' ? 'local' : ''}`}>{hint}</p>
       <TemplatePicker
         tree={tree}
         current={templates.data?.find((t) => t.id === templateId)}
@@ -68,29 +154,18 @@ export function TemplateBar({
           <option key={path} value={toText(path)} />
         ))}
       </datalist>
-      <input
-        className="template-name"
-        aria-label="Nombre de la plantilla"
-        placeholder="Nombre de la plantilla"
-        value={name}
-        maxLength={150}
-        onChange={(e) => onNameChange(e.target.value)}
-      />
-
-      {/* Estado DERIVADO (nadie hace setIsDirty): se calcula comparando con lo guardado. */}
-      <span className={`save-status ${isDirty ? 'dirty' : ''}`}>
-        {isSaving ? 'Guardando…' : isDirty ? '● Sin guardar' : templateId === null ? '' : '✓ Guardado'}
-      </span>
-
-      <button type="button" className="primary" onClick={onSave} disabled={!canSave || isSaving}>
-        {templateId === null ? 'Crear' : 'Guardar'}
-      </button>
+      {onSaveAsFile && (
+        <button type="button" onClick={onSaveAsFile} disabled={isSaving}>
+          Guardar como…
+        </button>
+      )}
       {templateId !== null && (
         <button type="button" onClick={onDelete} disabled={isDeleting || isSaving}>
           Borrar
         </button>
       )}
-      {saveError && <span className="error">⚠️ {saveError}</span>}
+      {localBar}
+      </div>
     </div>
   )
 }

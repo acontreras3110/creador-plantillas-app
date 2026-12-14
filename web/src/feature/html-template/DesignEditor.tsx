@@ -27,6 +27,7 @@ import {
 import { createHistory, type DesignHistory } from './designHistory'
 import { FormatToolbar, type FormatAction } from './FormatToolbar'
 import { alignImage, moveImage, type Align } from './imagePosition'
+import { changeIndent } from './indent'
 import { insertPageBreak } from './pageBreak'
 import { contentHeight, PAGE_SIZES, readPageSize } from './pageSize'
 import {
@@ -397,6 +398,21 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
       e.preventDefault()
       travel(e.inputType === 'historyUndo' ? -1 : 1)
     })
+    // Tab / Shift+Tab = sangría. ❌ Capturar Tab sin salida deja atrapado a quien usa teclado.
+    // ✅ Tras Esc, el siguiente Tab (o Shift+Tab) hace lo nativo: sacar el foco del documento.
+    // Variable local y no estado: no pinta nada y vive lo mismo que este documento.
+    let leaving = false
+    doc.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') leaving = true
+      else if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (!leaving) {
+          e.preventDefault()
+          runAction({ type: 'indent', delta: e.shiftKey ? -1 : 1 })
+        }
+        leaving = false
+      } else if (e.key !== 'Shift') leaving = false
+    })
+    doc.addEventListener('mousedown', () => (leaving = false))
     selectImage(null) // documento nuevo: la imagen elegida ya no existe
     // nodeName y no `instanceof`: el iframe tiene sus propios constructores.
     doc.addEventListener('click', (e) => {
@@ -537,7 +553,7 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
           <iframe
             key={loaded.version}
             ref={iframeRef}
-            title="Documento editable"
+            title="Documento editable. Tab aplica sangría; para salir: Esc y luego Tab"
             sandbox="allow-same-origin"
             srcDoc={srcDoc}
             onLoad={handleLoad}
@@ -575,6 +591,8 @@ function apply(doc: Document, range: Range, action: Exclude<FormatAction, { type
       return applyBlockStyle(doc, range, 'line-height', action.value)
     case 'list':
       return toggleList(doc, range, action.tag)
+    case 'indent':
+      return changeIndent(doc, range, action.delta)
     case 'clear':
       return clearFormat(doc, range)
   }

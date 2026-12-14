@@ -15,23 +15,30 @@
 //      se pierden los cambios sin guardar del editor (y lo escrito en el formulario).
 //   ✅ Ambos montados; el inactivo se oculta con el atributo `hidden`. El estado sigue vivo.
 import { useState } from 'react'
-import { Base64Page } from '../base64/Base64Page'
-import { ComparePage } from '../compare/ComparePage'
 import { FillTemplate } from '../fill/FillTemplate'
 import { HtmlTemplateWorkspace, type TemplateDraft } from '../html-template/HtmlTemplateWorkspace'
 import { BLANK_TEMPLATE } from '../html-template/blankTemplate'
+import type { LocalDocument } from '../local/localFolder'
+import { UtilitiesPage } from '../utilities/UtilitiesPage'
 import { useTemplate } from './queries'
 
 const NEW_DRAFT: TemplateDraft = { name: '', folder: '', html: BLANK_TEMPLATE, variables: [] }
 
 export function TemplateEditorPage() {
-  const [session, setSession] = useState<{ id: number | null; n: number }>({ id: null, n: 0 })
-  const [tab, setTab] = useState<'edit' | 'fill' | 'compare' | 'base64'>('edit')
+  // Origen del documento: la base (`id`), un archivo (`local`) o ninguno todavía (nueva).
+  // ❌ Un id y aparte "el archivo abierto": podían quedar los dos y «Guardar» pisar la plantilla.
+  // ✅ Se fijan juntos: un documento local SIEMPRE lleva id null (nunca hace PUT).
+  const [session, setSession] = useState<{ id: number | null; n: number; local?: LocalDocument }>({ id: null, n: 0 })
+  const [tab, setTab] = useState<'edit' | 'fill' | 'utils'>('edit')
   const template = useTemplate(session.id)
 
   // "Abre esta plantilla" (o null = nueva). Siempre vuelve al editor.
   const open = (id: number | null) => {
     setSession((s) => ({ id, n: s.n + 1 }))
+    setTab('edit')
+  }
+  const openLocal = (local: LocalDocument) => {
+    setSession((s) => ({ id: null, n: s.n + 1, local }))
     setTab('edit')
   }
 
@@ -50,7 +57,7 @@ export function TemplateEditorPage() {
     )
   }
 
-  const initial = session.id !== null && template.data ? template.data : NEW_DRAFT
+  const initial = session.id !== null && template.data ? template.data : (session.local?.draft ?? NEW_DRAFT)
 
   const saved = session.id !== null ? template.data : undefined
 
@@ -65,32 +72,34 @@ export function TemplateEditorPage() {
           aria-pressed={tab === 'fill'}
           onClick={() => setTab('fill')}
           disabled={!saved}
-          title={saved ? undefined : 'Guarda la plantilla para poder rellenarla'}
+          title={
+            saved
+              ? undefined
+              : session.local
+                ? 'Sube la plantilla local a la base de datos para rellenarla'
+                : 'Guarda la plantilla para poder rellenarla'
+          }
         >
           📝 Rellenar formulario
         </button>
-        <button type="button" aria-pressed={tab === 'compare'} onClick={() => setTab('compare')}>
-          🔍 Comparar PDF
-        </button>
-        <button type="button" aria-pressed={tab === 'base64'} onClick={() => setTab('base64')}>
-          🧩 Base64 ⇄ PDF
+        <button type="button" aria-pressed={tab === 'utils'} onClick={() => setTab('utils')}>
+          🧰 Utilidades
         </button>
       </nav>
 
       <div hidden={tab !== 'edit'}>
         <HtmlTemplateWorkspace
-          key={`${session.id ?? 'new'}-${session.n}`}
+          key={`${session.id ?? (session.local ? 'local' : 'new')}-${session.n}`}
           templateId={session.id}
+          local={session.local}
           initial={initial}
           onOpen={open}
+          onOpenLocal={openLocal}
         />
       </div>
       {/* Siempre montada (oculta): conserva archivos y resultado al cambiar de pestaña. */}
-      <div hidden={tab !== 'compare'}>
-        <ComparePage />
-      </div>
-      <div hidden={tab !== 'base64'}>
-        <Base64Page />
+      <div hidden={tab !== 'utils'}>
+        <UtilitiesPage />
       </div>
       {saved && (
         <div hidden={tab !== 'fill'}>

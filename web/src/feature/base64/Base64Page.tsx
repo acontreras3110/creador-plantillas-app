@@ -1,4 +1,4 @@
-// Pestaña «Base64 ⇄ PDF»: las dos direcciones. Ambas quedan montadas y la inactiva se oculta con
+// Utilidades › «Base64 ⇄ PDF»: las dos direcciones. Ambas quedan montadas y la inactiva se oculta con
 // `hidden`, para no perder lo pegado o el archivo elegido al alternar.
 import { useState } from 'react'
 import { Base64ToPdf } from './Base64ToPdf'

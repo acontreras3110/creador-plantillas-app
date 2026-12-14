@@ -797,7 +797,64 @@ main .page-tabs button[aria-pressed='true'] {
 .template-tree button[aria-current='true'] { background: var(--accent-soft); color: var(--accent); }
 .template-folder { width: 200px; }
 
-/* ---------- Pestaña «Base64 ⇄ PDF» ---------- */
+/* ---------- Carpeta local y origen del documento ---------- */
+.local-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-card);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.local-hint,
+/* Parte plegable de la barra del documento. ❌ display a secas anularía el atributo hidden. */
+.bar-extra:not([hidden]) {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.bar-extra .local-bar {
+  flex: 1 1 100%;
+  margin-bottom: 0;
+}
+
+.origin {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.local-hint {
+  font-size: 0.8rem;
+}
+
+.origin {
+  font-size: 0.85rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.origin.local {
+  color: var(--accent);
+}
+
+/* ---------- Pestaña «Utilidades» y sus subpestañas ---------- */
+.utilities-tabs {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* ---------- Utilidades › «Base64 ⇄ PDF» ---------- */
 .base64-mode {
   margin-bottom: 8px;
 }

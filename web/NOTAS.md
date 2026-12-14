@@ -742,3 +742,45 @@ guardar quedaba roto. `designDoc.ts` lo codifica en `data-hb-attrs` y lo repone 
 🔍 Pruébalo: predice el HTML (vista Dividido) al cambiar el tamaño de una palabra dos veces: ¿cuántos
 `<span>` hay? Con React Profiler, escribe y mira si `FormatToolbar` se renderiza en cada tecla. Selecciona
 dos celdas de la tabla, cambia el color y deshaz.
+
+## Sangría (vista Diseño, `indent.ts`)
+
+Entra por la misma puerta que el resto del formato: `FormatAction` -> `runAction` -> DOM del iframe. Un botón
+o una tecla = un paso de deshacer.
+
+- **Saber qué deshacer:** ❌ restar 36pt al margen que haya. ✅ `data-sangria` (pasos) y `data-sangria-base`
+  (lo escrito antes). Al volver a 0 queda el `style` de la plantilla.
+- **Medir en vez de adivinar el tope:** se aplica, se mide (`getBoundingClientRect`) y si no cabe se revierte.
+- **Listas:** la sangría es la estructura (`<ul>` dentro del `<li>` anterior). Los comentarios `hb:` mandan: se
+  mueve el bloque entero o nada.
+- **Párrafo sangrado -> lista:** la sangría pasa al `<ul>`. ❌ En cada `<li>`: Enter la clonaba y las
+  sublistas la sumaban.
+- `syncMarker` mira solo el texto de su viñeta, no el de las sublistas.
+- **Teclado:** el listener de `keydown` usa una variable local (`leaving`), no estado: no pinta nada.
+  ❌ Capturar Tab sin salida. ✅ Esc y luego Tab.
+
+🔍 Pruébalo: en Dividido, predice el HTML tras Tab en la segunda viñeta. ¿Y si hay un `{{#each}}` en medio?
+
+## Utilidades (`feature/utilities/`)
+
+Pestaña con subpestañas: el mismo patrón de `hidden` un nivel más abajo. El estado de cada herramienta sigue
+dentro de ella; `UtilitiesPage` solo guarda cuál se ve.
+
+## Carpeta local (`feature/local/`)
+
+- **El disco es estado externo**, como el servidor: `useQuery` para carpeta y lista, `useMutation` para elegir,
+  abrir y guardar. `networkMode: 'always'`.
+- **Origen en UNA sola pieza de estado:** `session = { id, local }` en `TemplateEditorPage`. Un documento local
+  tiene `id: null`, así que no existe camino hacia un `PUT`.
+- **Gesto del usuario:** el selector y `requestPermission` solo funcionan desde un clic.
+- **IndexedDB** guarda el handle (objeto, no texto); el permiso se vuelve a comprobar.
+- **Conflictos:** antes de escribir se relee el archivo y se compara con lo que había al abrirlo.
+- **Bytes:** `TextDecoder` con `fatal` e `ignoreBOM`; `file.text()` alteraría BOM y archivos no UTF-8.
+- **Barra plegable** (`TemplateBar`): plegada muestra destino, nombre y el botón principal; el resto se oculta con
+  `hidden` (no se desmonta) y la preferencia se guarda en `localStorage`.
+
+🔍 Pruébalo: abre un archivo, cámbialo con otro editor y pulsa Guardar. En DevTools → Application → IndexedDB
+mira qué se guardó.
+
+- **Destino ≠ origen:** `destination` es estado aparte; el botón (Crear, Guardar, Subir, Guardar en carpeta) se
+  DERIVA de comparar ambos.
