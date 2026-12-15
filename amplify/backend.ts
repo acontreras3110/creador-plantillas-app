@@ -1,5 +1,16 @@
 import { defineBackend } from "@aws-amplify/backend";
+import { defineApi } from "./api/resource";
 import { auth } from "./auth/resource";
 import { storage } from "./storage/resource";
 
-defineBackend({ auth, storage });
+const backend = defineBackend({ auth, storage });
+
+// Desactivada por defecto: un `ampx sandbox` normal no la crea (y si ya existe, la BORRA).
+if (process.env.DEPLOY_API === "1") {
+  const { userPool, userPoolClient } = backend.auth.resources;
+  const apiUrl = defineApi(backend.createStack("api"), {
+    userPoolId: userPool.userPoolId,
+    userPoolClientId: userPoolClient.userPoolClientId,
+  });
+  backend.addOutput({ custom: { apiUrl } }); // en amplify_outputs.json: custom.apiUrl
+}

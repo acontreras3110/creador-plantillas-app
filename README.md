@@ -79,12 +79,14 @@ flowchart LR
 | **LiteParse** (`@llamaindex/liteparse`) | Extraer el contenido del PDF (Markdown, texto, JSON), sin OCR ni red |
 | **Vitest** + **PGlite** | Tests con un Postgres en memoria (sin Docker) |
 | **Docker** + **Compose** | `db` → `migrate` → `api` |
+| **AWS Lambda Web Adapter** + SDK de SSM | [Despliegue en Lambda](#desplegar-en-aws-lambda--neon--amplify-hosting): la misma API, con la cadena de conexión en SSM |
 
 ### Backend en la nube (`amplify/`)
 
 | Tecnología | Para qué se usa |
 |---|---|
-| **Amplify Gen 2** (CDK) | Infraestructura como código: autenticación (Cognito, login con email) y almacenamiento (S3) |
+| **Amplify Gen 2** (CDK) | Infraestructura como código: autenticación (Cognito, login con email), almacenamiento (S3) y, con `DEPLOY_API=1`, la API en Lambda |
+| **Amplify Hosting** | Publicar `web/` (`amplify.yml`) |
 
 ## Inicio de sesión (Cognito)
 
@@ -145,6 +147,143 @@ Para activarlo, despliega (`npx ampx sandbox --once`) y copia de `amplify_output
 | `VITE_S3_REGION` | `storage.aws_region` |
 
 Sin las tres (o sin las del login) la función no aparece. `npx ampx sandbox delete` borra también el bucket y sus PDF.
+
+## Desplegar en AWS (Lambda + Neon + Amplify Hosting)
+
+Preparado, **no desplegado**. La API va en **Lambda** como imagen Docker (la etapa `lambda` de `api/Dockerfile`: la
+misma de Compose más [AWS Lambda Web Adapter](https://github.com/aws/aws-lambda-web-adapter)), Postgres en **Neon**
+(plan gratuito) y la web en **Amplify Hosting**. Sin VPC, NAT, RDS, Secrets Manager ni concurrencia aprovisionada.
+
+La API está **desactivada por defecto**: solo se incluye con `DEPLOY_API=1`.
+
+> ⚠️ Cuando ya esté desplegada, un `npx ampx sandbox` **sin** `DEPLOY_API=1` la **borra** (y la URL cambia al
+> recrearla). Define `DEPLOY_API` y `CORS_ORIGINS` en cada despliegue.
+
+Necesitas credenciales de AWS, Docker en marcha y Node 22 (`npm install` en la raíz). Comandos en PowerShell.
+
+### 1. Base en Neon
+
+Crea un proyecto en [Neon](https://neon.com), a ser posible en la misma región que AWS. Ofrece dos cadenas de
+conexión: la **directa** (para migrar) y la **pooled**, con `-pooler` en el host (para la Lambda).
+
+### 2. Migraciones
+
+```powershell
+cd api
+npm install
+$env:DATABASE_URL = Read-Host "Cadena DIRECTA de Neon"   # así no queda en el historial
+npx drizzle-kit migrate
+Remove-Item Env:DATABASE_URL
+cd ..
+```
+
+### 3. Parámetro SSM con la cadena de conexión
+
+En la consola de AWS, **en la región del despliegue**: Systems Manager → Parameter Store → **Create parameter**.
+
+| Campo | Valor |
+|---|---|
+| Name | `/creador-plantillas/database-url` (otro nombre: define `DATABASE_URL_PARAM` al desplegar) |
+| Tier | **Standard** (gratis) |
+| Type | **SecureString**, clave `alias/aws/ssm` |
+| Value | la cadena **pooled** de Neon |
+
+La plantilla de CloudFormation solo lleva el nombre; la función lee el valor al arrancar
+(`api/src/lib/secrets.ts`) y solo tiene permiso sobre ese parámetro.
+
+### 4. Desplegar la API
+
+```powershell
+$env:DEPLOY_API = "1"
+$env:CORS_ORIGINS = "http://localhost:5173"
+npx ampx sandbox --once        # la primera vez construye y sube la imagen (~1 GB): tarda
+```
+
+La URL queda en `amplify_outputs.json` → `custom.apiUrl`. Comprueba `<URL>api/health` (`"db":"ok"`). Puedes probarla
+ya desde la web local poniéndola en `VITE_API_URL` (`web/.env.local`).
+
+### 5. Web en Amplify Hosting
+
+`amplify.yml` publica **solo `web/`**; el backend se sigue desplegando desde tu equipo. Con los cambios subidos a
+GitHub: consola de Amplify → **Create new app** → repositorio y rama → marca **monorepo** con raíz `web`, y añade:
+
+| Variable | Valor |
+|---|---|
+| `AMPLIFY_MONOREPO_APP_ROOT` | `web` |
+| `VITE_API_URL` | `custom.apiUrl` |
+| `VITE_COGNITO_USER_POOL_ID` | `auth.user_pool_id` |
+| `VITE_COGNITO_CLIENT_ID` | `auth.user_pool_client_id` |
+| `VITE_COGNITO_IDENTITY_POOL_ID` | `auth.identity_pool_id` |
+| `VITE_S3_BUCKET` | `storage.bucket_name` |
+| `VITE_S3_REGION` | `storage.aws_region` |
+
+Los valores salen de `amplify_outputs.json`; ninguno es secreto (acaban en el JavaScript público). Se fijan **al
+compilar**: si cambian, vuelve a lanzar el build.
+
+### 6. CORS
+
+Con el dominio que te dé Hosting, repite el paso 4 con él:
+
+```powershell
+$env:DEPLOY_API = "1"
+$env:CORS_ORIGINS = "https://<rama>.<id>.amplifyapp.com,http://localhost:5173"
+npx ampx sandbox --once
+```
+
+### Qué se crea y cuánto cuesta
+
+| Recurso | Detalle | Coste esperado (uso de práctica) |
+|---|---|---|
+| Lambda | x86_64, 2048 MB, 60 s, sin concurrencia reservada | 0 dentro de la capa gratuita |
+| Function URL | pública (`NONE`; la API verifica el token), `RESPONSE_STREAM` | 0 |
+| IAM | rol de la función y permiso sobre el parámetro | 0 |
+| CloudWatch Logs | retención de 7 días | 0 con poco volumen |
+| SSM Parameter Store | un SecureString estándar (lo creas tú) | 0 |
+| ECR | imagen (~1,1 GB) en el repositorio de CDK `cdk-hnb659fds-container-assets-<cuenta>-<región>` | ~0,10 USD/mes **por cada versión guardada** |
+| Amplify Hosting | build y ficheros estáticos | 0 dentro de la capa gratuita |
+| Cognito y S3 | ya existían ([login](#inicio-de-sesión-cognito), [Mis PDF](#mis-pdf-s3)) | 0 con poco uso |
+| Neon | plan gratuito | 0 |
+
+Con el plan gratuito de la cuenta, lo que no cubra la capa gratuita se descuenta de los créditos. Las cifras son
+orientativas: revisa **Billing** y crea un presupuesto de alerta.
+
+**Imágenes en ECR:** cada despliegue con cambios en `api/` sube otra y no se borran solas. Para conservar solo las
+dos últimas (**solo** si ningún otro proyecto CDK de esa cuenta y región usa imágenes: el repositorio es común), guarda
+esto como `politica-ecr.json`:
+
+```json
+{ "rules": [{ "rulePriority": 1, "description": "solo las 2 ultimas",
+  "selection": { "tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 2 },
+  "action": { "type": "expire" } }] }
+```
+
+```powershell
+aws ecr put-lifecycle-policy --repository-name cdk-hnb659fds-container-assets-<cuenta>-<región> --lifecycle-policy-text file://politica-ecr.json
+```
+
+### Borrar todo
+
+1. `npx ampx sandbox delete` (API, logs, Cognito y bucket **con sus PDF**).
+2. `aws ssm delete-parameter --name /creador-plantillas/database-url`
+3. Borra las imágenes en ECR (consola → repositorio de CDK): no las quita el paso 1.
+4. Consola de Amplify → la app de Hosting → **Delete app**.
+5. Consola de Neon → borrar el proyecto.
+
+### Límites conocidos
+
+- **Arranque en frío:** la primera petición tras un rato tarda varios segundos (imagen grande y Neon dormido).
+- **Petición máxima 6 MB** (en local, 10 MB). La rechaza AWS antes de llegar a la API, sin cabeceras CORS: la web la
+  muestra como «API no disponible».
+- **Cancelar** corta en el navegador, pero la Lambda termina el PDF igualmente.
+- **Una petición por instancia.** Las cuentas nuevas pueden tener un límite bajo de concurrencia (**429**).
+- **Chromium** arranca en cada PDF y, solo aquí, con `--single-process` (menos aislamiento; la plantilla sigue saneada,
+  sin JavaScript y sin red).
+- **Disco de solo lectura** salvo `/tmp`.
+- **URL pública sin limitador:** cualquiera puede invocarla (sin token recibe 401) y gastar cuota; `health` despierta
+  Neon. Si no la usas, bórrala.
+- El parámetro SSM se lee al arrancar: tras cambiarlo, edita algo de la función (p. ej. su descripción en la consola)
+  para que arranquen instancias nuevas.
+- Las plantillas de tu base local no se copian a Neon.
 
 ## Tema claro y oscuro
 
@@ -291,7 +430,8 @@ Cada plantilla puede ir en una sección con niveles: `poliza > renovacion > clie
 creador-plantillas-app/
 ├── docker-compose.yml          db (Postgres) + migrate + api
 ├── package.json                solo el backend de Amplify (api/ y web/ tienen el suyo)
-├── amplify/                    ── NUBE (Amplify Gen 2) ── backend.ts · auth/ · storage/
+├── amplify.yml                 Amplify Hosting: publica web/
+├── amplify/                    ── NUBE (Amplify Gen 2) ── backend.ts · auth/ · storage/ · api/ (Lambda)
 ├── CLAUDE.md                   plan por pasos y decisiones de diseño
 ├── postman/                    colección Postman (todos los endpoints + tests)
 ├── .claude/                    agentes de Claude Code (ver «Agentes de Claude Code»)
@@ -299,7 +439,7 @@ creador-plantillas-app/
 │   └── skills/                 orquestar · revisar
 │
 ├── api/                        ── SERVIDOR (Next.js) ──
-│   ├── Dockerfile              imagen con Chromium (Playwright)
+│   ├── Dockerfile              imagen con Chromium (Playwright); etapa `lambda` para AWS
 │   ├── drizzle/                migraciones SQL generadas
 │   ├── src/
 │   │   ├── app/api/            un archivo route.ts por endpoint
@@ -310,7 +450,7 @@ creador-plantillas-app/
 │   │   │       └── [id]/               GET · PUT · DELETE
 │   │   │           ├── render/         POST vista previa (HTML)
 │   │   │           └── pdf/            POST generar PDF (cancelable)
-│   │   ├── db/                 schema.ts (tabla) + conexión
+│   │   ├── db/                 schema.ts (tabla) + conexión (config.ts: SSL y pool)
 │   │   ├── lib/                lógica sin HTTP:
 │   │   │   ├── auth.ts         verificar el token de Cognito y filtrar por dueño
 │   │   │   ├── template.ts     saneado + detectar comodines
@@ -320,6 +460,7 @@ creador-plantillas-app/
 │   │   │   ├── schemas.ts      esquemas Zod de entrada/salida
 │   │   │   ├── openapi.ts      documento OpenAPI
 │   │   │   ├── logger.ts       logger propio (formato, escape, sin datos del usuario)
+│   │   │   ├── secrets.ts      en Lambda, leer DATABASE_URL de SSM
 │   │   │   ├── health.ts       comprobación de la BD
 │   │   │   └── http.ts, env.ts errores { detail }, log por petición y configuración
 │   │   ├── instrumentation*.ts arranque, apagado y errores del proceso

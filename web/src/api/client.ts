@@ -9,7 +9,8 @@ import { fetchAuthSession } from 'aws-amplify/auth'
 import { authEnabled } from '../feature/auth/config'
 import { log } from '../lib/logger'
 
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+// Sin la barra final: la Function URL de Lambda se copia con ella y quedaría «//api/…».
+export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000').replace(/\/+$/, '')
 
 export class ApiError extends Error {
   readonly status: number

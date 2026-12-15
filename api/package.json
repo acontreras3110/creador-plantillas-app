@@ -13,6 +13,7 @@
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@aws-sdk/client-ssm": "^3.1190.0",
     "@llamaindex/liteparse": "^2.23.0",
     "aws-jwt-verify": "^5.2.1",
     "drizzle-orm": "^0.45.4",

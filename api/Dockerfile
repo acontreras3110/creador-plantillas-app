@@ -41,3 +41,11 @@ USER pwuser
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=3s --retries=5   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 CMD ["node", "server.js"]
+
+# Lambda (solo lo usa amplify/api/resource.ts; compose sigue en `runner`). El adaptador es una
+# extensión de Lambda que convierte cada invocación en una petición HTTP a `node server.js`.
+FROM runner AS lambda
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 /lambda-adapter /opt/extensions/lambda-adapter
+# Solo /tmp es escribible: Chromium, fontconfig y compañía usan HOME.
+# La comprobación de arranque va a una ruta sin BD (si Neon no responde, la función arranca igual).
+ENV HOME=/tmp AWS_LWA_PORT=3000 AWS_LWA_READINESS_CHECK_PATH=/api/openapi.json
