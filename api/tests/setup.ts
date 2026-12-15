@@ -10,3 +10,6 @@ const testDb = drizzle(client, { schema });
 await migrate(testDb, { migrationsFolder: "./drizzle" });
 
 vi.mock("@/db", () => ({ db: testDb }));
+
+// Los tests de la API van sin login; `auth.test.ts` lo activa para los suyos.
+process.env.AUTH_DISABLED = "1";

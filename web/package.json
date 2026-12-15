@@ -11,6 +11,7 @@
     "gen:api": "npx -y openapi-typescript http://localhost:3010/api/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {
+    "@aws-amplify/ui-react": "^6.15.8",
     "@codemirror/lang-html": "^6.4.12",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
@@ -18,6 +19,7 @@
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-query-devtools": "^5.108.4",
     "@uiw/react-codemirror": "^4.25.13",
+    "aws-amplify": "^6.22.3",
     "diff": "^9.0.0",
     "handlebars": "^4.7.10",
     "mammoth": "^1.13.1",

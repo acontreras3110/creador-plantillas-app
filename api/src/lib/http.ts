@@ -106,6 +106,7 @@ export function handler<Args extends unknown[]>(
         }
       }
       res.headers.set("X-Request-Id", requestId);
+      if (res.status === 401) res.headers.set("WWW-Authenticate", "Bearer");
 
       const { status } = res;
       const [level, message] =

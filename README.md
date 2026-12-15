@@ -17,6 +17,8 @@ formulario a partir de ella y, al rellenarlo, el servidor devuelve el **PDF** fi
 Las plantillas se guardan en la base de datos o, en Chrome y Edge, como `.html` en una
 [carpeta de tu equipo](#carpeta-local). En **Utilidades** están «Comparar PDF» y «Base64 ⇄ PDF».
 
+Con [inicio de sesión](#inicio-de-sesión-cognito) (AWS Cognito) cada usuario ve **solo sus plantillas**.
+
 ## Cómo funciona (vista simple)
 
 ```mermaid
@@ -50,6 +52,7 @@ flowchart LR
 |---|---|
 | **React 19** + **TypeScript** | Interfaz por componentes, tipado estricto |
 | **Vite** | Servidor de desarrollo y build |
+| **aws-amplify** + **@aws-amplify/ui-react** | Sesión con Cognito y pantalla de inicio de sesión (`Authenticator`) |
 | **TanStack Query** | Estado del servidor: caché, carga/error, guardar, vista previa con cancelación (`useQuery` / `useMutation`) |
 | **React Hook Form** + **Zod** | Formulario dinámico y su validación (esquema generado en runtime) |
 | **CodeMirror** | Vista «Código» del editor |
@@ -66,6 +69,7 @@ flowchart LR
 |---|---|
 | **Next.js 16** (route handlers) | Endpoints HTTP `/api/...` |
 | **Zod** | Validar el JSON que entra |
+| **aws-jwt-verify** | Verificar el access token de Cognito |
 | **Drizzle ORM** + **Postgres 17** | Tabla `templates` y migraciones |
 | **Handlebars** | Rellenar la plantilla con los datos (escapa el HTML) |
 | **htmlparser2** | Saneado «quirúrgico»: quita `script`, `on*`… y deja el resto intacto |
@@ -73,6 +77,49 @@ flowchart LR
 | **LiteParse** (`@llamaindex/liteparse`) | Extraer el contenido del PDF (Markdown, texto, JSON), sin OCR ni red |
 | **Vitest** + **PGlite** | Tests con un Postgres en memoria (sin Docker) |
 | **Docker** + **Compose** | `db` → `migrate` → `api` |
+
+### Backend en la nube (`amplify/`)
+
+| Tecnología | Para qué se usa |
+|---|---|
+| **Amplify Gen 2** (CDK) | Infraestructura como código: de momento solo la autenticación (Cognito, login con email) |
+
+## Inicio de sesión (Cognito)
+
+Es **opcional**: sin las variables la web no muestra login; la API, en cambio, **falla cerrada**.
+
+| Dónde | Variables | Sin ellas |
+|---|---|---|
+| `api/.env` | `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID` | `/api/templates*` y `/api/documents*` responden **503** |
+| `api/.env` | `AUTH_DISABLED=1` (solo desarrollo) | — sin login y sin filtrar por usuario |
+| `web/.env.local` | `VITE_COGNITO_USER_POOL_ID`, `VITE_COGNITO_CLIENT_ID` | la app funciona sin pantalla de login |
+
+### Desplegar Cognito
+
+Necesita una cuenta de AWS con credenciales configuradas y Node en la **raíz** del repo:
+
+```bash
+npm install                    # raíz: dependencias de Amplify
+npx ampx sandbox --once        # crea el user pool y genera amplify_outputs.json (ignorado en git)
+```
+
+De `amplify_outputs.json` copia `auth.user_pool_id` y `auth.user_pool_client_id` a las variables de arriba. No son
+secretos. La app **no** importa ese archivo. Para borrar lo creado: `npx ampx sandbox delete`.
+`npm run typecheck:amplify` comprueba los tipos de `amplify/`.
+
+### Qué hace cada lado
+
+- **Web:** pantalla en español (registro con email y código de verificación), botón **Cerrar sesión** en la
+  cabecera y el access token en cada petición. Cada usuario tiene su propia caché de TanStack Query: al salir o
+  entrar otra cuenta (también desde otra pestaña) no queda nada del anterior. «Utilidades» queda detrás del login.
+  La carpeta local recordada es del navegador, no del usuario.
+- **API:** exige `Authorization: Bearer <access token>` (firma, emisor, caducidad, cliente y `token_use`).
+  Sin token o inválido, **401**. Cada plantilla guarda su dueño (`owner` = `sub` de Cognito), que no sale en las
+  respuestas; la de otro usuario responde **404**. `health`, `docs` y `openapi.json` son públicas. El token nunca se
+  registra.
+- **Plantillas anteriores al login** (o creadas con `AUTH_DISABLED=1`): quedan sin dueño y con login no se ven.
+  Para asignarlas: `UPDATE templates SET owner = '<sub>' WHERE owner IS NULL;`
+- Migración: `api/drizzle/0002_owner.sql` (la aplica el servicio `migrate`).
 
 ## Tema claro y oscuro
 
@@ -218,6 +265,8 @@ Cada plantilla puede ir en una sección con niveles: `poliza > renovacion > clie
 ```text
 creador-plantillas-app/
 ├── docker-compose.yml          db (Postgres) + migrate + api
+├── package.json                solo el backend de Amplify (api/ y web/ tienen el suyo)
+├── amplify/                    ── NUBE (Amplify Gen 2) ── backend.ts · auth/resource.ts
 ├── CLAUDE.md                   plan por pasos y decisiones de diseño
 ├── postman/                    colección Postman (todos los endpoints + tests)
 ├── .claude/                    agentes de Claude Code (ver «Agentes de Claude Code»)
@@ -238,6 +287,7 @@ creador-plantillas-app/
 │   │   │           └── pdf/            POST generar PDF (cancelable)
 │   │   ├── db/                 schema.ts (tabla) + conexión
 │   │   ├── lib/                lógica sin HTTP:
+│   │   │   ├── auth.ts         verificar el token de Cognito y filtrar por dueño
 │   │   │   ├── template.ts     saneado + detectar comodines
 │   │   │   ├── render.ts       rellenar con Handlebars
 │   │   │   ├── pdf.ts          Playwright: navegador reutilizado, timeout, límite de 3, cancelable
@@ -258,6 +308,7 @@ creador-plantillas-app/
         ├── api/                client.ts (fetch + errores) y schema.d.ts (tipos generados)
         ├── lib/                logger.ts (consola, mismo formato que la API)
         └── feature/            una carpeta por funcionalidad:
+            ├── auth/           inicio de sesión: configuración, puerta de entrada y «Cerrar sesión»
             ├── templates/      página, barra (abrir/guardar/borrar), api.ts, queries.ts
             ├── html-template/  editor: Diseño · Código · Vista previa, variables, importar
             ├── local/          plantillas en una carpeta del equipo (File System Access API)
@@ -276,12 +327,12 @@ creador-plantillas-app/
 
 ```bash
 # API + Postgres (Docker)
-cp api/.env.example api/.env
+cp api/.env.example api/.env     # sin login: descomenta AUTH_DISABLED=1 (ver «Inicio de sesión»)
 docker compose up --build        # http://localhost:3000/api/health
 
 # Front
 cd web
-npm install
+npm install                      # repetir tras traer cambios con dependencias nuevas
 npm run dev                      # http://localhost:5173
 ```
 
@@ -317,6 +368,8 @@ cd web && npm run gen:api        # regenera src/api/schema.d.ts desde /api/opena
 - Comodín = expresión Handlebars en el HTML: `{{cliente-nombre}}`, `{{#if x}}`, `{{#each coberturas}}`, `{{#ifEquals medio-pago 1}}`.
 - Variable: `{ key, label, required }` (`required` por defecto `true`). Errores: `{ detail }` (422 si la plantilla
   es inválida o falta un dato obligatorio, 504 si el PDF tarda demasiado, 499 si el cliente cancela).
+- **Autenticación:** `/api/templates*` y `/api/documents*` piden `Authorization: Bearer <access token>`
+  (**401**; **503** sin configurar). Ver [Inicio de sesión](#inicio-de-sesión-cognito).
 - **Quién puede escribir o pedir trabajo** (`POST`/`PUT`/`DELETE`): **403** si llega un `Origin` que no está en
   `CORS_ORIGINS` ni es el de la propia API; **415** si el cuerpo no es `application/json` (usa
   `-H "Content-Type: application/json"` con curl). Sin `Origin` (curl, Postman) funciona igual.
@@ -337,6 +390,8 @@ En **Rellenar formulario → 📮 Postman**:
 1. Pulsa **Rellenar con datos de prueba** (o escribe tus datos).
 2. En Postman crea una petición `POST` con la URL copiada (p. ej. `http://localhost:3000/api/templates/32/pdf`).
 3. **Body → raw → JSON** y pega el resultado de **Copiar JSON**.
+4. Con login: en **Headers** añade `Authorization: Bearer <access token>`. El token está en DevTools → Network →
+   una petición a la API → Request Headers (caduca; 1 h por defecto).
 
 Para recibir además el contenido del PDF, agrega `"formats": ["markdown","text","json"]` junto a `"data"`.
 Si faltan datos obligatorios, la pestaña lo avisa: la API responderá `422`.
@@ -405,6 +460,7 @@ no cambia.
 - **Swagger UI:** http://localhost:3010/api/docs (dev) o http://localhost:3000/api/docs (Docker).
   Lista los endpoints y con **Execute** hace la petición real (mismo origen, sin CORS).
   Es un HTML que carga `swagger-ui-dist` (versión fijada) desde CDN: sin dependencias npm.
+  Con login, pega el access token en **Authorize**.
 
 ### Colección Postman
 
@@ -418,6 +474,9 @@ Postman → **Import** → elegir el archivo. Variable `baseUrl` = `http://local
 | 3 · Vista previa y PDF | Vista previa sin obligatorios, Generar PDF (pestaña **Visualize** muestra el PDF), PDF con contenido extraído, PDF solo Markdown / Texto / JSON |
 | 4 · Errores | 422 falta dato, 422 Handlebars inválido, 422 variable sin definir, 404, 404 en vista previa, 422 formato no soportado |
 | 5 · Limpieza | Eliminar y comprobar 404 |
+
+La colección no envía token: úsala con `AUTH_DISABLED=1` o añade la autorización **Bearer Token** a la
+colección.
 
 Cada petición trae **tests**. Ejecutarla entera (Runner de Postman o por consola):
 
@@ -650,6 +709,7 @@ erDiagram
     varchar name "max 150"
     text html "documento completo saneado"
     jsonb variables "key, label, required"
+    text owner "sub de Cognito, nullable, indexado"
     timestamptz created_at
     timestamptz updated_at
   }

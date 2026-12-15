@@ -6,6 +6,8 @@
 //  Sigue en el historial de git como referencia.)
 import { TemplateEditorPage } from './feature/templates/TemplateEditorPage'
 import { ApiStatus } from './feature/health/ApiStatus'
+import { authEnabled } from './feature/auth/config'
+import { SignOutButton } from './feature/auth/SignOutButton'
 import { setTheme, useTheme } from './lib/theme'
 import { Icon } from './lib/Icon'
 
@@ -21,6 +23,7 @@ function App() {
             <button type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
               <Icon name={theme === 'dark' ? 'sun' : 'moon'} /> {theme === 'dark' ? 'Claro' : 'Oscuro'}
             </button>
+            {authEnabled && <SignOutButton />}
           </>
         }
       />

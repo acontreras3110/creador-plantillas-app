@@ -276,7 +276,11 @@ export function buildDataMapping(html: string): DataMapping {
 }
 
 /** Respuesta de la API: la fila + su `dataMapping` (derivado del html). */
-export const withDataMapping = <T extends { html: string }>(t: T) => ({ ...t, dataMapping: buildDataMapping(t.html) });
+/** La fila tal como sale por la API: con `dataMapping` y SIN `owner` (dato interno). */
+export const withDataMapping = <T extends { html: string; owner?: string | null }>({ owner: _owner, ...t }: T) => ({
+  ...t,
+  dataMapping: buildDataMapping(t.html),
+});
 
 /**
  * Sanea el HTML y cruza los comodines usados con las definiciones recibidas:

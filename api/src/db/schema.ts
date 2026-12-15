@@ -1,4 +1,4 @@
-import { integer, jsonb, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, text, timestamp, varchar } from "drizzle-orm/pg-core";
 
 /**
  * Comodín de la plantilla: `{{key}}` en el documento. Sin tipo: el valor que llegue se
@@ -20,6 +20,9 @@ export const templates = pgTable("templates", {
   variables: jsonb().$type<TemplateVariable[]>().notNull().default([]),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow().$onUpdate(() => new Date()),
-});
+  // Dueño: `sub` de Cognito. null = creada sin autenticación (AUTH_DISABLED o antes del login).
+  // Nunca sale en las respuestas.
+  owner: text(),
+}, (t) => [index("templates_owner_idx").on(t.owner)]);
 
 export type Template = typeof templates.$inferSelect;

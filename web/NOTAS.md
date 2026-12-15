@@ -850,3 +850,23 @@ formulario, el PDF ya generado, el cursor del editor? Mira en Network a qué URL
 
 🔍 Pruébalo: a 375 px elige 100% de zoom, cambia a Código y vuelve: ¿qué zoom queda? Abre «Insertar /
 Importar», elige un archivo inválido y predice dónde aparece el error con el menú ya cerrado.
+
+## Inicio de sesión con Cognito (`feature/auth/`)
+
+- **La sesión es estado externo** (Amplify la guarda en localStorage). `useUserId` se suscribe con un efecto
+  (`Hub` + evento `storage`) y devuelve su limpieza. Tres valores: `undefined` (no se sabe), `null` (nadie), id.
+  ❌ Empezar en `null`: parpadearía la pantalla de login a quien ya tiene sesión.
+- **Carrera:** dos `getCurrentUser()` seguidos pueden resolverse al revés; un contador deja ganar solo al último.
+- **Caché por usuario:** `<UserSession key={userId}>` crea su `QueryClient`. ❌ Uno global + `clear()` en un efecto:
+  el primer render del usuario nuevo ya pintó los datos del anterior. Las peticiones en vuelo del anterior caen en
+  un cliente que nadie mira. La `key` reinicia además editor, formulario y PDF.
+- **Token:** `apiFetch` llama a `fetchAuthSession()` en cada petición (lo renueva si caducó). Un solo sitio, igual
+  que los errores. ❌ Guardarlo en estado: caduca.
+- **Sin login:** `authEnabled` es una constante de arranque (no cambia en ejecución); decide en `main.tsx` qué
+  árbol montar. `LazyAuthGate` hace que Amplify UI y su CSS solo se descarguen si hace falta.
+- **CSS:** `styles.css` de Amplify trae un reset global; se importan solo los componentes del Authenticator. El
+  modo oscuro va por `ThemeProvider colorMode={theme}`, alimentado por el mismo `useTheme()` de la app.
+- **«Cerrar sesión»** es una `useMutation`; no toca estado: Amplify avisa por `Hub` y la puerta cambia sola.
+
+🔍 Pruébalo: escribe un nombre sin guardar, abre otra pestaña, sal y entra con otra cuenta. Vuelve a la primera y
+predice qué queda. En Network mira la cabecera `Authorization` y el preflight `OPTIONS` que ahora aparece.

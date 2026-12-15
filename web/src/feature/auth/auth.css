@@ -1,0 +1,22 @@
+/* Pantalla de inicio de sesión. Lo mínimo del reset de Amplify, limitado a esta pantalla. */
+.auth-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 12px;
+  text-align: center;
+}
+
+.auth-gate *,
+.auth-gate *::before,
+.auth-gate *::after {
+  box-sizing: border-box;
+}
+
+.auth-gate :is(input, button, select) {
+  font: inherit;
+}
+
+.auth-gate [data-amplify-authenticator] {
+  text-align: left;
+}
