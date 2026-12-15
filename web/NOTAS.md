@@ -870,3 +870,21 @@ Importar», elige un archivo inválido y predice dónde aparece el error con el 
 
 🔍 Pruébalo: escribe un nombre sin guardar, abre otra pestaña, sal y entra con otra cuenta. Vuelve a la primera y
 predice qué queda. En Network mira la cabecera `Authorization` y el preflight `OPTIONS` que ahora aparece.
+
+## «Mis PDF» en S3 (`feature/pdfs/`)
+
+- **Sin API:** el navegador habla con S3 (`aws-amplify/storage`) con credenciales temporales del Identity Pool.
+  Que cada uno vea solo lo suyo lo impone IAM (`pdfs/{identityId}/*`), no React.
+- **La key es la identidad del PDF:** `<fecha de generación>_<nombre>.pdf`. Reintentar o pulsar dos veces escribe
+  el mismo objeto. ❌ Fecha del clic: copias duplicadas.
+- **«Guardado» se deriva** de la lista de S3 preguntando por ese `fileName`. ❌ `useState(false)` + efecto para
+  reiniciarlo: el PDF nuevo heredaría el estado. Borrarlo en «Mis PDF» reactiva el botón solo.
+- **La mutación vive en `FillTemplate`**, junto a `useGeneratePdf`: por encima de la `key` que remonta la sesión.
+- **`uploadData` devuelve una tarea**, no una promesa: se espera `.result`.
+- **`onSuccess` devuelve `invalidateQueries`:** la mutación sigue `isPending` hasta que la lista está al día.
+- **Ver:** la pestaña se abre en el clic y recibe la URL después. ❌ `window.open` tras un `await`: bloqueado.
+- **Mutaciones por fila** (`PdfRow`): cada una con su «Borrando…» y su error.
+- **`enabled: active`:** la pestaña sigue montada (oculta) y la lista se pide al abrirla.
+
+🔍 Pruébalo: genera, guarda, vuelve a generar (¿qué dice el botón?). Borra en «Mis PDF» y vuelve a «Rellenar».
+En Network mira las peticiones a `cognito-identity` y a S3, y abre la URL firmada pasados 5 minutos.

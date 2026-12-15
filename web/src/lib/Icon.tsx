@@ -54,6 +54,7 @@ const PATHS = {
   arrowUp: 'M10 16V4M5 9l5-5 5 5',
   arrowDown: 'M10 4v12M5 11l5 5 5-5',
   chevronLeft: 'm12 6-4 4 4 4',
+  trash: 'M4 6h12M8 6V3.5h4V6M6 6l.7 11h6.6L14 6M8.5 9v5M11.5 9v5',
 }
 
 export type IconName = keyof typeof PATHS

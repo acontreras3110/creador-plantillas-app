@@ -116,7 +116,8 @@ export function useTemplatePreview(source: FillSource, dataJson: string, enabled
 }
 
 // `source` queda en `variables`: así se sabe de qué versión es el resultado.
-type PdfVariables = { source: FillSource; data: RenderInput['data']; signal: AbortSignal }
+// `requestedAt` identifica ESTE resultado (lo usa «Guardar» para no subirlo dos veces).
+type PdfVariables = { source: FillSource; data: RenderInput['data']; signal: AbortSignal; requestedAt: number }
 
 /**
  * Generar PDF: es una MUTACIÓN aunque no cambie datos en el servidor.
@@ -149,7 +150,7 @@ export function useGeneratePdf() {
     controllerRef.current = controller
     // useMutation solo refleja la ÚLTIMA llamada a mutate: aunque la abortada falle después,
     // no pisa el estado de la nueva.
-    mutation.mutate({ source, data, signal: controller.signal })
+    mutation.mutate({ source, data, signal: controller.signal, requestedAt: Date.now() })
   }
 
   const cancel = () => controllerRef.current?.abort()
@@ -167,5 +168,8 @@ export function useGeneratePdf() {
     data: mutation.data,
     /** Versión de la plantilla con la que se pidió el último PDF. */
     version: mutation.variables?.source.version,
+    /** Nombre y momento de la petición del último PDF. */
+    name: mutation.variables?.source.name,
+    requestedAt: mutation.variables?.requestedAt,
   }
 }

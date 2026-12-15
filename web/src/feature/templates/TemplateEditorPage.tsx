@@ -21,6 +21,8 @@ import { HtmlTemplateWorkspace, type TemplateDraft } from '../html-template/Html
 import { BLANK_TEMPLATE } from '../html-template/blankTemplate'
 import type { LocalDocument } from '../local/localFolder'
 import { UtilitiesPage } from '../utilities/UtilitiesPage'
+import { storageEnabled } from '../auth/config'
+import { MyPdfsPage } from '../pdfs/MyPdfsPage'
 import { useTemplate } from './queries'
 import { Icon } from '../../lib/Icon'
 
@@ -38,7 +40,7 @@ export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
     id: null,
     n: 0,
   })
-  const [tab, setTab] = useState<'edit' | 'fill' | 'utils'>('edit')
+  const [tab, setTab] = useState<'edit' | 'fill' | 'pdfs' | 'utils'>('edit')
   const template = useTemplate(session.id)
 
   // "Abre esta plantilla" (o null = nueva). Siempre vuelve al editor.
@@ -77,6 +79,11 @@ export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
         >
           <Icon name="form" /> Rellenar<span className="tab-extra"> formulario</span>
         </button>
+        {storageEnabled && (
+          <button type="button" aria-pressed={tab === 'pdfs'} onClick={() => setTab('pdfs')}>
+            <Icon name="file" /> Mis PDF
+          </button>
+        )}
         <button type="button" aria-pressed={tab === 'utils'} onClick={() => setTab('utils')}>
           <Icon name="tools" /> Utilidades
         </button>
@@ -126,6 +133,12 @@ export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
           onLocalSaved={localSaved}
         />
       </div>
+      {storageEnabled && (
+        <div hidden={tab !== 'pdfs'}>
+          {/* active: la lista solo se pide al abrir la pestaña. */}
+          <MyPdfsPage active={tab === 'pdfs'} />
+        </div>
+      )}
       {/* Siempre montada (oculta): conserva archivos y resultado al cambiar de pestaña. */}
       <div hidden={tab !== 'utils'}>
         <UtilitiesPage />

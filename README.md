@@ -17,7 +17,8 @@ formulario a partir de ella y, al rellenarlo, el servidor devuelve el **PDF** fi
 Las plantillas se guardan en la base de datos o, en Chrome y Edge, como `.html` en una
 [carpeta de tu equipo](#carpeta-local). En **Utilidades** están «Comparar PDF» y «Base64 ⇄ PDF».
 
-Con [inicio de sesión](#inicio-de-sesión-cognito) (AWS Cognito) cada usuario ve **solo sus plantillas**.
+Con [inicio de sesión](#inicio-de-sesión-cognito) (AWS Cognito) cada usuario ve **solo sus plantillas** y puede guardar
+sus PDF en la nube ([Mis PDF](#mis-pdf-s3)).
 
 ## Cómo funciona (vista simple)
 
@@ -38,6 +39,7 @@ flowchart LR
   A -- "HTML rellenado" --> P
   P -- "3 · PDF" --> A
   A -- "PDF en Base64" --> W
+  W -. "4 · Guardar (opcional)" .-> S[("🪣 S3<br/>Mis PDF")]
 ```
 
 - El **front** (`web/`) solo muestra y recoge datos; nunca genera el PDF.
@@ -52,7 +54,7 @@ flowchart LR
 |---|---|
 | **React 19** + **TypeScript** | Interfaz por componentes, tipado estricto |
 | **Vite** | Servidor de desarrollo y build |
-| **aws-amplify** + **@aws-amplify/ui-react** | Sesión con Cognito y pantalla de inicio de sesión (`Authenticator`) |
+| **aws-amplify** + **@aws-amplify/ui-react** | Sesión con Cognito, pantalla de inicio de sesión (`Authenticator`) y S3 (`aws-amplify/storage`) |
 | **TanStack Query** | Estado del servidor: caché, carga/error, guardar, vista previa con cancelación (`useQuery` / `useMutation`) |
 | **React Hook Form** + **Zod** | Formulario dinámico y su validación (esquema generado en runtime) |
 | **CodeMirror** | Vista «Código» del editor |
@@ -82,7 +84,7 @@ flowchart LR
 
 | Tecnología | Para qué se usa |
 |---|---|
-| **Amplify Gen 2** (CDK) | Infraestructura como código: de momento solo la autenticación (Cognito, login con email) |
+| **Amplify Gen 2** (CDK) | Infraestructura como código: autenticación (Cognito, login con email) y almacenamiento (S3) |
 
 ## Inicio de sesión (Cognito)
 
@@ -100,7 +102,7 @@ Necesita una cuenta de AWS con credenciales configuradas y Node en la **raíz** 
 
 ```bash
 npm install                    # raíz: dependencias de Amplify
-npx ampx sandbox --once        # crea el user pool y genera amplify_outputs.json (ignorado en git)
+npx ampx sandbox --once        # crea user pool, identity pool y bucket; genera amplify_outputs.json (ignorado en git)
 ```
 
 De `amplify_outputs.json` copia `auth.user_pool_id` y `auth.user_pool_client_id` a las variables de arriba. No son
@@ -120,6 +122,29 @@ secretos. La app **no** importa ese archivo. Para borrar lo creado: `npx ampx sa
 - **Plantillas anteriores al login** (o creadas con `AUTH_DISABLED=1`): quedan sin dueño y con login no se ven.
   Para asignarlas: `UPDATE templates SET owner = '<sub>' WHERE owner IS NULL;`
 - Migración: `api/drizzle/0002_owner.sql` (la aplica el servicio `migrate`).
+
+## Mis PDF (S3)
+
+Con sesión iniciada y S3 configurado, junto al PDF generado aparece **Guardar** (no es automático) y en la cabecera la
+pestaña **Mis PDF**: nombre, fecha, tamaño, **Ver** y **Descargar** (URL firmada de 5 minutos) y **Borrar** con
+confirmación. Sirve también para los borradores de la carpeta local.
+
+- El navegador habla **directamente con S3** (`aws-amplify/storage`); la API no interviene.
+- Almacenamiento `plantillasPdf` (`amplify/storage/resource.ts`): `pdfs/{identityId}/*` con leer, escribir y borrar
+  solo para su dueño. Sin acceso de invitados ni de otros usuarios.
+- Cada archivo se llama `<fecha de generación>_<nombre de la plantilla>.pdf`: no se pisan y guardar dos veces el mismo
+  PDF no lo duplica.
+- Los PDF quedan en AWS (contienen los datos del formulario) hasta que se borran.
+
+Para activarlo, despliega (`npx ampx sandbox --once`) y copia de `amplify_outputs.json` a `web/.env.local`:
+
+| Variable | En `amplify_outputs.json` |
+|---|---|
+| `VITE_COGNITO_IDENTITY_POOL_ID` | `auth.identity_pool_id` |
+| `VITE_S3_BUCKET` | `storage.bucket_name` |
+| `VITE_S3_REGION` | `storage.aws_region` |
+
+Sin las tres (o sin las del login) la función no aparece. `npx ampx sandbox delete` borra también el bucket y sus PDF.
 
 ## Tema claro y oscuro
 
@@ -266,7 +291,7 @@ Cada plantilla puede ir en una sección con niveles: `poliza > renovacion > clie
 creador-plantillas-app/
 ├── docker-compose.yml          db (Postgres) + migrate + api
 ├── package.json                solo el backend de Amplify (api/ y web/ tienen el suyo)
-├── amplify/                    ── NUBE (Amplify Gen 2) ── backend.ts · auth/resource.ts
+├── amplify/                    ── NUBE (Amplify Gen 2) ── backend.ts · auth/ · storage/
 ├── CLAUDE.md                   plan por pasos y decisiones de diseño
 ├── postman/                    colección Postman (todos los endpoints + tests)
 ├── .claude/                    agentes de Claude Code (ver «Agentes de Claude Code»)
@@ -310,6 +335,7 @@ creador-plantillas-app/
         └── feature/            una carpeta por funcionalidad:
             ├── auth/           inicio de sesión: configuración, puerta de entrada y «Cerrar sesión»
             ├── templates/      página, barra (abrir/guardar/borrar), api.ts, queries.ts
+            ├── pdfs/           «Mis PDF»: guardar en S3, listar, ver/descargar y borrar
             ├── html-template/  editor: Diseño · Código · Vista previa, variables, importar
             ├── local/          plantillas en una carpeta del equipo (File System Access API)
             ├── utilities/      pestaña «Utilidades»: subpestañas compare/ y base64/

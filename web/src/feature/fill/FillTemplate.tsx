@@ -5,7 +5,7 @@
 //          ├─ DynamicForm   inputs
 //          ├─ LivePreview   observa el formulario -> useQuery
 //          ├─ PdfResult     resultado de la mutación
-//          │    ├─ PdfViewer          pestaña «PDF»
+//          │    ├─ PdfViewer          pestaña «PDF» (+ SavePdfButton si hay S3)
 //          │    └─ ExtractedContent   pestañas «Markdown», «Texto» y «JSON»
 //          └─ PostmanRequest  observa el formulario -> petición para Postman (sin llamar a la API)
 //
@@ -30,9 +30,14 @@ import { PostmanRequest } from './PostmanRequest'
 import { useTemplateForm } from './useTemplateForm'
 import { Icon } from '../../lib/Icon'
 import { plural } from '../../lib/plural'
+import { storageEnabled } from '../auth/config'
+import '../pdfs/pdfs.css'
+import { useSavePdf } from '../pdfs/queries'
+import { SavePdfButton } from '../pdfs/SavePdfButton'
 
 type ResultView = 'preview' | 'pdf' | PdfFormat | 'postman'
 type PdfState = ReturnType<typeof useGeneratePdf>
+type SaveState = ReturnType<typeof useSavePdf>
 
 type FillTemplateProps = {
   source: FillSource
@@ -46,6 +51,7 @@ export function FillTemplate({ source, origin, active }: FillTemplateProps) {
   // La mutación y la pestaña viven AQUÍ, por encima de la `key`: guardar una versión nueva
   // de la plantilla reinicia el formulario pero no pierde el PDF ya generado.
   const pdf = useGeneratePdf()
+  const save = useSavePdf() // junto a `pdf`: la subida de ese resultado tampoco se reinicia
   const [view, setView] = useState<ResultView>('preview')
 
   // Un archivo puede traer Handlebars roto o claves que la API no admite (la base nunca).
@@ -65,6 +71,7 @@ export function FillTemplate({ source, origin, active }: FillTemplateProps) {
       origin={origin}
       fields={fields}
       pdf={pdf}
+      save={save}
       view={view}
       onViewChange={setView}
       active={active}
@@ -77,12 +84,13 @@ type FillSessionProps = {
   origin: string | null
   fields: FormField[]
   pdf: PdfState
+  save: SaveState
   view: ResultView
   onViewChange: (view: ResultView) => void
   active: boolean // la pestaña «Rellenar» está visible
 }
 
-function FillSession({ source, origin, fields, pdf, view, onViewChange, active }: FillSessionProps) {
+function FillSession({ source, origin, fields, pdf, save, view, onViewChange, active }: FillSessionProps) {
   const form = useTemplateForm(fields)
 
   // Llamado por handleSubmit SOLO con datos válidos.
@@ -98,6 +106,7 @@ function FillSession({ source, origin, fields, pdf, view, onViewChange, active }
   // ❌ useState + useEffect para copiar `data.extractionError`: habría que acordarse de borrarlo.
   const outdated = pdf.data !== undefined && pdf.version !== source.version
   const extractionError = pdf.data?.extractionError
+  const { name: pdfName, requestedAt } = pdf
 
   return (
     <div className="fill-layout">
@@ -169,7 +178,21 @@ function FillSession({ source, origin, fields, pdf, view, onViewChange, active }
           />
         </div>
         <div hidden={view !== 'pdf'}>
-          <PdfResult pdf={pdf}>{(data) => <PdfViewer base64={data.pdfBase64} filename={data.filename} />}</PdfResult>
+          <PdfResult pdf={pdf}>
+            {(data) => (
+              <PdfViewer
+                base64={data.pdfBase64}
+                filename={data.filename}
+                actions={
+                  storageEnabled &&
+                  pdfName !== undefined &&
+                  requestedAt !== undefined && (
+                    <SavePdfButton save={save} base64={data.pdfBase64} templateName={pdfName} generatedAt={requestedAt} />
+                  )
+                }
+              />
+            )}
+          </PdfResult>
         </div>
         {EXTRACT_FORMATS.map((format) => (
           <div key={format.id} hidden={view !== format.id}>
