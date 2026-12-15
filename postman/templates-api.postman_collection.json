@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Templates API (react-fullstack-app)",
+    "name": "Templates API (creador-plantillas-app)",
     "description": "Generador de documentos: plantillas HTML con comodines Handlebars -> PDF.\n\nEjecuta las carpetas **en orden** (Runner): `Crear plantilla` guarda `templateId` y el resto lo usa.\nVariable `baseUrl`: http://localhost:3010 (dev) o http://localhost:3000 (Docker).\nContrato completo: `{{baseUrl}}/api/openapi.json` · Swagger UI: `{{baseUrl}}/api/docs`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },

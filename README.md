@@ -216,7 +216,7 @@ Cada plantilla puede ir en una sección con niveles: `poliza > renovacion > clie
 ## Estructura de carpetas
 
 ```text
-react-fullstack-app/
+creador-plantillas-app/
 ├── docker-compose.yml          db (Postgres) + migrate + api
 ├── CLAUDE.md                   plan por pasos y decisiones de diseño
 ├── postman/                    colección Postman (todos los endpoints + tests)
