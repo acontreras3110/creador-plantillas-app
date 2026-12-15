@@ -113,7 +113,8 @@ secretos. La app **no** importa ese archivo. Para borrar lo creado: `npx ampx sa
 
 ### Qué hace cada lado
 
-- **Web:** pantalla en español (registro con email y código de verificación), botón **Cerrar sesión** en la
+- **Web:** pantalla de inicio de sesión en español, **sin registro** (está cerrado en Cognito; las cuentas
+  se crean desde AWS con `aws cognito-idp admin-create-user`), botón **Cerrar sesión** en la
   cabecera y el access token en cada petición. Cada usuario tiene su propia caché de TanStack Query: al salir o
   entrar otra cuenta (también desde otra pestaña) no queda nada del anterior. «Utilidades» queda detrás del login.
   La carpeta local recordada es del navegador, no del usuario.

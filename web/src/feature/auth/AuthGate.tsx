@@ -113,7 +113,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <ThemeProvider theme={amplifyTheme} colorMode={theme}>
         <div className="auth-gate">
           <h1>Plantillas</h1>
-          <Authenticator loginMechanisms={['email']} />
+          {/* Sin «Crear cuenta»: el registro está cerrado en Cognito (amplify/backend.ts). Ocultarlo no
+              es la protección; solo evita ofrecer algo que fallaría. */}
+          <Authenticator loginMechanisms={['email']} hideSignUp />
         </div>
       </ThemeProvider>
     )
