@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 
 /** `toBlob` debe ser ESTABLE (definida fuera del componente): una nueva por render = bucle. */
-export function useObjectUrl(source: string, toBlob: (source: string) => Blob): string | null {
+export function useObjectUrl<T>(source: T, toBlob: (source: T) => Blob): string | null {
   const [url, setUrl] = useState<string | null>(null)
 
   useEffect(() => {

@@ -12,7 +12,6 @@
 //    ❌ save.isSuccess a secas: es del último que se guardó, que puede ser el anterior.
 //    ✅ Está en la lista de S3 (así, si lo borras en «Mis PDF», el botón vuelve solo).
 import { Icon } from '../../lib/Icon'
-import { PdfTooLargeError } from './api'
 import { pdfFileName } from './names'
 import { useSavedPdfs, type useSavePdf } from './queries'
 
@@ -41,8 +40,7 @@ export function SavePdfButton({ save, base64, templateName, generatedAt }: SaveP
       </button>
       {failed && !saved && (
         <span className="error" role="alert">
-          <Icon name="warning" />{' '}
-          {save.error instanceof PdfTooLargeError ? save.error.message : `No se pudo guardar (${save.error.name}).`}
+          <Icon name="warning" /> No se pudo guardar ({save.error.name}).
         </span>
       )}
     </div>

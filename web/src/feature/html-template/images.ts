@@ -9,7 +9,7 @@ export const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/svg
 
 // La API limita el HTML completo (schemas.ts): cada imagen debe ser razonablemente pequeña.
 export const MAX_TEMPLATE_CHARS = 3_000_000 // el mismo límite que la API
-export const MAX_INPUT_IMAGE_BYTES = 10 * 1024 * 1024 // tope del archivo de entrada (antes de reducirlo)
+const MAX_INPUT_IMAGE_BYTES = 10 * 1024 * 1024 // tope del archivo de entrada (antes de reducirlo)
 const MAX_SIDE =1600 // px: de sobra para el ancho de una hoja Carta
 const MAX_DATA_URL = 700_000 // caracteres (~500 KB de imagen)
 

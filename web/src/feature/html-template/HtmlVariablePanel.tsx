@@ -289,9 +289,7 @@ export function HtmlVariablePanel({
           'condition',
           <ConditionForm
             variableKeys={variables.filter((v) => v.kind === 'value').map((v) => v.key)}
-            onInsert={(snippet) => {
-              insertAndClose(snippet)
-            }}
+            onInsert={insertAndClose}
             disabled={insertDisabled}
           />,
         )}

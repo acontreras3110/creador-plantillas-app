@@ -44,8 +44,6 @@ type TemplateBarProps = {
   localCard: ReactNode // tarjeta «Carpeta»: solo se muestra con destino «carpeta de mi equipo»
 }
 
-export type { Destination }
-
 export function TemplateBar({
   templateId,
   name,
@@ -159,6 +157,7 @@ export function TemplateBar({
           placeholder="Nombre de la plantilla"
           value={name}
           maxLength={150}
+          disabled={isSaving && templateId === null} // al crear, lo escrito durante el POST se perdería (ver el workspace)
           onChange={(e) => onNameChange(e.target.value)}
         />
 
@@ -206,6 +205,7 @@ export function TemplateBar({
             list="template-folders"
             value={folder}
             maxLength={300}
+            disabled={isSaving && templateId === null}
             onChange={(e) => onFolderChange(e.target.value)}
           />
         </label>

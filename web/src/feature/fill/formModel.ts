@@ -16,6 +16,7 @@ import { z } from 'zod'
 import { analyzeTemplate } from '../html-template/analyze'
 import { labelFromKey } from '../template/types'
 import type { Template } from '../templates/api'
+import { MAX_ROWS, MAX_TEXT } from './jsonImport'
 
 export type FormField =
   | { kind: 'value'; key: string; label: string; required: boolean }
@@ -40,8 +41,9 @@ export function buildFormFields(template: Pick<Template, 'html' | 'variables'>):
   })
 }
 
-const trimmedText = z.string().trim()
-const requiredText = trimmedText.min(1, 'Obligatorio')
+// Los mismos límites que la API y la importación de JSON: sin ellos el 422 llegaba mudo.
+const trimmedText = (label: string) => z.string().trim().max(MAX_TEXT, `${label}: máximo ${MAX_TEXT} caracteres`)
+const requiredText = (label: string) => trimmedText(label).min(1, 'Obligatorio')
 
 // El esquema hace DOS cosas: transforma (recorta espacios, descarta claves de más) y valida.
 // `validate: false` deja solo la transformación (ver toPdfData).
@@ -50,11 +52,12 @@ export function buildSchema(fields: FormField[], { validate = true } = {}) {
   const shape: Record<string, z.ZodType> = {}
   for (const f of fields) {
     if (f.kind === 'value') {
-      shape[f.key] = f.required ? text : z.string()
+      shape[f.key] = f.required ? text(f.label) : z.string().max(MAX_TEXT, `${f.label}: máximo ${MAX_TEXT} caracteres`)
     } else {
       // Cada fila: todos sus campos obligatorios (si la fila existe, se rellena entera).
-      const row = z.object(Object.fromEntries(f.fields.map((name) => [name, text])))
-      shape[f.key] = validate && f.required ? z.array(row).min(1, 'Agrega al menos una fila') : z.array(row)
+      const row = z.object(Object.fromEntries(f.fields.map((name) => [name, text(`${f.label}, ${labelFromKey(name)}`)])))
+      const rows = z.array(row).max(MAX_ROWS, `${f.label}: máximo ${MAX_ROWS} filas`)
+      shape[f.key] = validate && f.required ? rows.min(1, 'Agrega al menos una fila') : rows
     }
   }
   return z.object(shape)

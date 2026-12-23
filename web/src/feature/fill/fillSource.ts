@@ -28,7 +28,11 @@ const VALID_KEY = /^[A-Za-z][A-Za-z0-9_-]{0,49}$/
 const MAX_VARIABLES = 200
 const MAX_LABEL = 100
 
-function problemOf(keys: string[]) {
+// ❌ {{#each items}}{{cliente.nombre}}{{/each}}: RHF lee el punto como objeto anidado y la API
+//    rechaza la plantilla (422). ✅ Se avisa antes de guardar/generar.
+function problemOf(keys: string[], dotted: string[] = []) {
+  if (dotted.length)
+    return `Campo con punto dentro de una lista: ${dotted.map((k) => `{{${k}}}`).join(', ')}. Usa un nombre sin punto, o {{../clave}} para una variable de fuera de la lista.`
   const invalid = keys.filter((key) => !VALID_KEY.test(key))
   if (invalid.length)
     return `Nombre de variable no válido: ${invalid.map((k) => `{{${k}}}`).join(', ')}. Debe empezar por letra y usar solo letras sin acentos, números, _ o - (máx. 50).`
@@ -58,6 +62,9 @@ export function localSource({ fileName, draft }: LocalDocument, version: string)
       label: (meta.get(v.key)?.label.trim() || labelFromKey(v.key)).slice(0, MAX_LABEL),
       required: meta.get(v.key)?.required ?? true,
     })),
-    problem: analysis.ok ? problemOf(detected.map((v) => v.key)) : analysis.error,
+    problem: analysis.ok ? problemOf(
+          detected.map((v) => v.key),
+          detected.flatMap((v) => (v.kind === 'list' ? v.fields.filter((f) => f.includes('.')) : [])),
+        ) : analysis.error,
   }
 }

@@ -40,7 +40,8 @@ import { useTheme } from '../../lib/theme'
 import type { TemplateInput } from '../templates/api'
 import { toPath, toText } from '../templates/folders'
 import { useDeleteTemplate, useSaveTemplate } from '../templates/queries'
-import { TemplateBar, type Destination } from '../templates/TemplateBar'
+import { TemplateBar } from '../templates/TemplateBar'
+import type { Destination } from '../templates/SaveDestination'
 import { Icon, type IconName } from '../../lib/Icon'
 
 /** Lo que se edita (y se guarda) de una plantilla. Un `Template` de la API también encaja. */
@@ -313,6 +314,12 @@ export function HtmlTemplateWorkspace({ templateId, local, initial, edits, onOpe
     remove.mutate(templateId, { onSuccess: () => onOpen(null) })
   }
 
+  // Al CREAR (POST) la respuesta llama a onOpen(id): cambia la `key` y se monta otro editor con la versión
+  // del servidor. ❌ Lo escrito mientras viaja la petición se perdía. ✅ `inert` bloquea teclado, ratón y foco
+  // del subárbol (también el iframe de Diseño y CodeMirror) hasta que responde. Al actualizar no hace falta:
+  // ahí ya se conserva lo escrito (ver saveToDatabase).
+  const creating = save.isPending && templateId === null
+
   const showDesign = view === 'design' || view === 'split'
   const showCode = view === 'code' || view === 'split'
 
@@ -410,7 +417,12 @@ export function HtmlTemplateWorkspace({ templateId, local, initial, edits, onOpe
         onDelete={handleDelete}
         isDeleting={remove.isPending}
       />
-      <div className="html-workspace">
+      {creating && (
+        <p className="muted" role="status">
+          Guardando… la edición se bloquea hasta que termine.
+        </p>
+      )}
+      <div className="html-workspace" inert={creating}>
         <HtmlVariablePanel
           variables={variables}
           isRequired={isRequired}

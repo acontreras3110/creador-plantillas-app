@@ -15,20 +15,11 @@ import { ExtractedContent } from '../fill/ExtractedContent'
 import { EXTRACT_FORMATS } from '../fill/extractFormats'
 import { extractPdfContent } from './api'
 import { Icon } from '../../lib/Icon'
+import { readBase64 } from '../../lib/readBase64'
 import './pdfExtract.css'
 
 // Mismo tope que la API: AWS Lambda admite 6 MB de petición y el Base64 pesa 4/3 (4 MB de PDF ~ 5,3 MB).
 const MAX_BYTES = 4 * 1024 * 1024
-
-/** data:...;base64,XXXX -> XXXX. FileReader convierte sin bloquear la interfaz. */
-function readBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result).replace(/^[^,]*,/, ''))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
-}
 
 type Variables = { file: File; signal: AbortSignal }
 

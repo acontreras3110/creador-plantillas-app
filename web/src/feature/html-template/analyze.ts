@@ -47,6 +47,12 @@ export function analyzeTemplate(html: string): AnalysisResult {
     if (path.data) return // @index, @first... (variables internas de Handlebars)
     const isThis = path.original === 'this' || path.original.startsWith('this.')
     const parts = path.parts // Handlebars ya quita el "this": "this.codigo" -> ["codigo"]
+    // ❌ {{../cliente}} dentro de un each se tomaba como campo de la lista.
+    // ✅ `depth` > 0 sube de ámbito: es una variable de primer nivel (igual que la API).
+    if (path.depth > 0) {
+      if (parts.length > 0) addValue(parts.join('.'))
+      return
+    }
     if (scope) {
       // Dentro de un each, {{codigo}} y {{this.codigo}} son campos del elemento.
       if (parts.length > 0) addListField(scope, parts.join('.'))

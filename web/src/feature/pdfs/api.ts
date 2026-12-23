@@ -41,19 +41,6 @@ export const listPdfs = () =>
       .sort((a, b) => (b.savedAt?.getTime() ?? 0) - (a.savedAt?.getTime() ?? 0))
   })
 
-export const MAX_SAVED_PDF_BYTES = 25 * 1024 * 1024
-
-/** Error con mensaje legible para el usuario (el `name` propio es lo único que registra `logged`). */
-export class PdfTooLargeError extends Error {
-  constructor() {
-    super('El PDF supera 25 MB y no se puede guardar.')
-    this.name = 'PdfTooLargeError'
-  }
-}
-
-/** Bytes del PDF a partir de su base64, sin decodificarlo ni crear el Blob. */
-export const base64Bytes = (base64: string) => Math.floor((base64.length * 3) / 4)
-
 export const uploadPdf = (fileName: string, blob: Blob) =>
   logged('pdfs.upload', async () => {
     // uploadData devuelve una TAREA (con cancel/pause): la promesa es `.result`.
