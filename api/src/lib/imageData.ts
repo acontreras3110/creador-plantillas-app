@@ -221,9 +221,6 @@ export function dataUrlProblem(name: string, value: string): "invalid" | "too_la
   return found;
 }
 
-/** ¿Algún `data:` del atributo es inválido (o demasiado grande)? */
-export const hasInvalidDataUrl = (name: string, value: string) => dataUrlProblem(name, value) !== null;
-
 /** `data:` de FUENTE (MIME font/*, application/font-*, application/x-font-*, vnd.ms-fontobject). Solo en url() de CSS. */
 const FONT_MIME = /^(?:font\/[a-z0-9.+-]+|application\/(?:font-[a-z0-9.+-]+|x-font-[a-z0-9.+-]+|vnd\.ms-fontobject))$/;
 const MAX_FONT_PAYLOAD = 4 * 1024 * 1024;

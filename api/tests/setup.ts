@@ -15,6 +15,7 @@ vi.mock("@/db", () => ({ db: testDb }));
 process.env.AUTH_DISABLED = "1";
 
 // El HTML de las plantillas va a S3: en los tests, a un almacén en memoria (cada archivo tiene el suyo).
-import { MemoryHtmlStore, setHtmlStore } from "@/lib/htmlStore";
+import { setHtmlStore } from "@/lib/htmlStore";
+import { MemoryHtmlStore } from "./helpers/memoryHtmlStore";
 export const htmlStore = new MemoryHtmlStore();
 setHtmlStore(htmlStore);

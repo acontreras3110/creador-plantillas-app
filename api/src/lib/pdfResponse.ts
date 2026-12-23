@@ -1,7 +1,6 @@
 import { extractPdf, type Extraction } from "./extract";
 import { HttpError, json } from "./http";
 import { htmlToPdf } from "./pdf";
-import { countPdfPages } from "./pdfPages";
 import { renderTemplate, type RenderData } from "./render";
 import type { PdfFormat } from "./schemas";
 import type { Template } from "@/db/schema";
@@ -9,6 +8,14 @@ import type { Template } from "@/db/schema";
 /** Tope del PDF GENERADO (el de entrada, `MAX_PDF_BYTES`, es otro, ver pdfExtractInput.ts). */
 export const MAX_OUTPUT_PDF_BYTES = 15 * 1024 * 1024;
 export const MAX_OUTPUT_PDF_PAGES = 200;
+
+/**
+ * Páginas de un PDF: objetos `/Type /Page` (no `/Pages`, que es el árbol). Sirve para el PDF
+ * que genera Chromium (sin cifrar y sin streams de objetos comprimidos), no para PDF ajenos.
+ */
+export function countPdfPages(pdf: Buffer): number {
+  return pdf.toString("latin1").match(/\/Type\s*\/Page(?![A-Za-z])/g)?.length ?? 0;
+}
 
 /** 413 si el PDF generado pesa o tiene demasiado. */
 export function assertOutputPdfSize(pdf: Buffer) {

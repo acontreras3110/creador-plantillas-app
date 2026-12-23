@@ -3,8 +3,7 @@ import { db } from "@/db";
 import { templates } from "@/db/schema";
 import * as list from "@/app/api/templates/route";
 import { assertTemplateQuota, MAX_TEMPLATES_PER_USER } from "@/lib/limits";
-import { countPdfPages } from "@/lib/pdfPages";
-import { assertOutputPdfSize, MAX_OUTPUT_PDF_BYTES, MAX_OUTPUT_PDF_PAGES } from "@/lib/pdfResponse";
+import { assertOutputPdfSize, countPdfPages, MAX_OUTPUT_PDF_BYTES, MAX_OUTPUT_PDF_PAGES } from "@/lib/pdfResponse";
 
 // Forma del PDF de Chromium (verificada con Playwright 1.65): `/Type /Page` por hoja y un `/Type /Pages`.
 const pdfWith = (pages: number) =>

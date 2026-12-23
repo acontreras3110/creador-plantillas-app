@@ -14,14 +14,6 @@ type ApiProps = { userPoolId: string; userPoolClientId: string };
 
 const DEFAULT_PARAMETER = "/creador-plantillas/database-url";
 
-/** Orígenes de la web, sin barra final (el navegador nunca la manda en `Origin`). */
-const corsOrigins = (value = "http://localhost:5173") =>
-  value
-    .split(",")
-    .map((origin) => origin.trim().replace(/\/+$/, ""))
-    .filter(Boolean)
-    .join(",");
-
 /**
  * Bucket del HTML de las plantillas (fuera de la base de datos; Neon guarda solo `html_key`).
  *
@@ -79,7 +71,7 @@ export function defineApi(stack: Stack, { userPoolId, userPoolClientId }: ApiPro
       COGNITO_USER_POOL_ID: userPoolId,
       COGNITO_CLIENT_ID: userPoolClientId,
       HTML_BUCKET: htmlBucket.bucketName,
-      CORS_ORIGINS: corsOrigins(process.env.CORS_ORIGINS),
+      CORS_ORIGINS: process.env.CORS_ORIGINS ?? "http://localhost:5173",
       AWS_LWA_INVOKE_MODE: "response_stream", // debe coincidir con `invokeMode` de la URL
     },
   });

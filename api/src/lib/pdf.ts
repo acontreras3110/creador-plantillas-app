@@ -76,6 +76,9 @@ async function closeBrowser(browser: Browser) {
 
 // Como mucho 3 PDFs a la vez (1 en Lambda, que comparte navegador); el resto espera en cola.
 const withSlot = semaphore(inLambda() ? 1 : 3, {
+  // Tope de cola (como en la vista previa): una avalancha no acumula HTML en memoria.
+  maxQueue: 20,
+  onFull: () => new HttpError(429, "Demasiados PDF a la vez: reintenta en un momento", "cola_llena"),
   onQueue: (posicion, enCurso) => log.info("pdf.queue", "PDF en cola", { posicion, enCurso }),
 });
 
@@ -131,15 +134,21 @@ function generate(html: string, timeoutMs: number, signal: AbortSignal | undefin
       onAbort = () => reject(signal!.reason);
       signal?.addEventListener("abort", onAbort, { once: true });
     });
+    // Plazo TOTAL: `setDefaultTimeout` no cubre `page.pdf()` y con encabezado/pie hay hasta 3 `setContent`.
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<never>((_, reject) => {
+      deadline = setTimeout(() => reject(Object.assign(new Error("Plazo total agotado"), { name: "TimeoutError" })), timeoutMs);
+    });
     try {
       signal?.throwIfAborted(); // abortado durante newContext: el listener ya no saltaría
-      // `race` se suscribe a las dos: la que pierda no queda como rechazo sin manejar.
-      return await Promise.race([printPage(context, html, timeoutMs), aborted]);
+      // `race` se suscribe a las tres: las que pierdan no quedan como rechazo sin manejar.
+      return await Promise.race([printPage(context, html, timeoutMs), aborted, expired]);
     } catch (e) {
       signal?.throwIfAborted(); // si falló estando abortado, es cancelación y no error
       if (e instanceof Error && e.name === "TimeoutError") throw new HttpError(504, "El PDF tardó demasiado", "pdf_timeout");
       throw e;
     } finally {
+      clearTimeout(deadline);
       signal?.removeEventListener("abort", onAbort);
       await release(context);
     }

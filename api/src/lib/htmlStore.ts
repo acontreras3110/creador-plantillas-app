@@ -54,22 +54,6 @@ export class S3HtmlStore implements HtmlStore {
   }
 }
 
-/** Solo para tests. */
-export class MemoryHtmlStore implements HtmlStore {
-  readonly objects = new Map<string, string>();
-  async get(key: string) {
-    const html = this.objects.get(key);
-    if (html === undefined) throw new Error("NoSuchKey");
-    return html;
-  }
-  async put(key: string, html: string) {
-    this.objects.set(key, html);
-  }
-  async delete(key: string) {
-    this.objects.delete(key);
-  }
-}
-
 /**
  * Cliente S3 desde el entorno. En Lambda, sin claves: credenciales del rol. En local, S3Mock con
  * `HTML_S3_ENDPOINT` + claves (y path-style, necesario con endpoint propio: sin DNS por bucket).

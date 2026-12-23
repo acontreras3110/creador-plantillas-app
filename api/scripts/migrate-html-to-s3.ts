@@ -14,10 +14,6 @@ import { buildDataMapping } from "../src/lib/template";
 import { newHtmlKey } from "../src/lib/templateHtml";
 
 const dryRun = process.argv.includes("--dry-run");
-if (process.argv.includes("--help")) {
-  console.log("Uso: npx tsx scripts/migrate-html-to-s3.ts [--dry-run]  (requiere DATABASE_URL y HTML_BUCKET)");
-  process.exit(0);
-}
 if (!process.env.DATABASE_URL) throw new Error("Falta DATABASE_URL");
 
 // Misma configuración que la API (src/db): Neon exige TLS verificado, que `new Pool({ connectionString })` a secas no garantiza.
@@ -60,7 +56,7 @@ try {
     }
   }
   console.log(`Listo: ${migrated} migrada(s), ${skipped} saltada(s), ${failed} con error`);
-if (skipped) console.warn("Hay filas saltadas: vuelve a ejecutar el script para migrarlas.");
+  if (skipped) console.warn("Hay filas saltadas: vuelve a ejecutar el script para migrarlas.");
 } finally {
   await pool.end();
 }

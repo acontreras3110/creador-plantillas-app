@@ -62,10 +62,6 @@ export async function body<S extends z.ZodType>(req: Request, schema: S): Promis
   return parse(schema, raw);
 }
 
-export function query<S extends z.ZodType>(req: Request, schema: S): z.output<S> {
-  return parse(schema, Object.fromEntries(new URL(req.url).searchParams));
-}
-
 export function parseId(raw: string): number {
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 1) throw new HttpError(404, "No encontrado", "id_invalido");

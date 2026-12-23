@@ -2,7 +2,7 @@ import Handlebars from "handlebars";
 import { Parser } from "htmlparser2";
 import type { DataMapping, Template, TemplateVariable } from "@/db/schema";
 import { HttpError } from "./http";
-import { dataUrlProblem, hasInvalidDataUrl, MAX_IMAGE_BYTES, neutralizeCssDataUrls } from "./imageData";
+import { dataUrlProblem, MAX_IMAGE_BYTES, neutralizeCssDataUrls } from "./imageData";
 import { log } from "./logger";
 
 /**
@@ -31,7 +31,7 @@ const BAD_URL = /^(javascript|vbscript|data:text\/html)/i;
 function isBadAttribute(name: string, value: string): boolean {
   if (name.startsWith("on") || name === "srcdoc") return true;
   // ❌ Fiarse de "data:image/jpeg": puede ser PHP/HTML disfrazado. ✅ Se valida el contenido real.
-  if (hasInvalidDataUrl(name, value)) return true;
+  if (dataUrlProblem(name, value) !== null) return true;
   // Quitar espacios/controles: "java\tscript:" también lo ejecuta el navegador.
   return BAD_URL.test(value.replace(/[\s\u0000-\u001f]+/g, ""));
 }
@@ -211,10 +211,23 @@ function sanitizePass(html: string) {
   flushStyle(); // <style> sin cerrar
   if (dropping) cuts.push({ start: dropping.start, end: html.length - 1, replacement: "" });
 
-  // Aplicar de atrás hacia delante: así los índices anteriores siguen siendo válidos.
-  let out = html;
-  for (const c of cuts.sort((a, b) => b.start - a.start)) {
-    out = out.slice(0, c.start) + c.replacement + out.slice(c.end + 1);
+  cuts.sort((a, b) => a.start - b.start);
+  const overlap = cuts.some((c, i) => i > 0 && c.start <= cuts[i - 1]!.end);
+  let out: string;
+  if (overlap) {
+    // Cortes solapados (raro): se conserva el comportamiento de siempre, de atrás hacia delante.
+    out = html;
+    for (const c of [...cuts].reverse()) out = out.slice(0, c.start) + c.replacement + out.slice(c.end + 1);
+  } else {
+    // Sin solapes: un único join (antes cada corte reconstruía el HTML entero: O(n²)).
+    const parts: string[] = [];
+    let pos = 0;
+    for (const c of cuts) {
+      parts.push(html.slice(pos, c.start), c.replacement);
+      pos = c.end + 1;
+    }
+    parts.push(html.slice(pos));
+    out = parts.join("");
   }
   return { html: out, tags, attributes, oversized };
 }
@@ -257,14 +270,19 @@ export function analyzeVariables(html: string, { strict = true } = {}): Map<stri
       if (strict) throw dangerousKey();
       return;
     }
-    if (list) {
+    if (list && path.depth === 0) {
       const fields = found.get(list);
       const field = path.parts.join("."); // "this.codigo" -> parts ["codigo"]
+      if (strict && field.includes(".")) {
+        throw new HttpError(422, `Campo con punto dentro de la lista ${list}: {{${path.original}}}. Usa campos simples`, "campo_anidado_en_lista");
+      }
       if (fields && !fields.includes(field)) fields.push(field);
       return;
     }
-    if (path.original === "this" || path.original.startsWith("this.")) return;
-    if (!found.has(path.original)) found.set(path.original, null);
+    // `../x` (dentro de un each) sube al ámbito de fuera: variable de primer nivel (`../../x` también).
+    const key = path.depth > 0 ? path.parts.join(".") : path.original;
+    if (path.depth === 0 && (key === "this" || key.startsWith("this."))) return;
+    if (!found.has(key)) found.set(key, null);
   };
 
   const visit = (node: hbs.AST.Node, list: string | null) => {
@@ -300,8 +318,6 @@ export function analyzeVariables(html: string, { strict = true } = {}): Map<stri
 
 /** Claves de primer nivel usadas (sin repetir, en orden de aparición). */
 export const extractVariableKeys = (html: string) => [...analyzeVariables(html).keys()];
-
-export type { DataMapping };
 
 /** "a.b.c" -> { a: { b: { c: "" } } } (Handlebars resuelve {{a.b.c}} navegando objetos). */
 function setPath(target: DataMapping, path: string) {

@@ -5,7 +5,8 @@ import * as byId from "@/app/api/templates/[id]/route";
 import * as render from "@/app/api/templates/[id]/render/route";
 import { db } from "@/db";
 import { templates } from "@/db/schema";
-import { getHtmlStore, MemoryHtmlStore, S3HtmlStore, setHtmlStore } from "@/lib/htmlStore";
+import { getHtmlStore, S3HtmlStore, setHtmlStore } from "@/lib/htmlStore";
+import { MemoryHtmlStore } from "./helpers/memoryHtmlStore";
 
 // El almacén en memoria lo instala tests/setup.ts
 const htmlStore = getHtmlStore() as MemoryHtmlStore;
