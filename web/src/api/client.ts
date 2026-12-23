@@ -5,9 +5,12 @@
 // ❌ Un console.log en cada componente o un useEffect que mire `query.error`: se olvida alguno
 //    y StrictMode o los re-renders duplican líneas.
 // ✅ Donde ocurre la petición: una línea por petición, la pinte quien la pinte.
+import { fetchAuthSession } from 'aws-amplify/auth'
+import { authEnabled } from '../feature/auth/config'
 import { log } from '../lib/logger'
 
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+// Sin la barra final: la Function URL de Lambda se copia con ella y quedaría «//api/…».
+export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000').replace(/\/+$/, '')
 
 export class ApiError extends Error {
   readonly status: number
@@ -36,6 +39,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   let requestId: string | undefined
 
   try {
+    // Token en CADA petición: `fetchAuthSession` da el guardado y lo renueva si ha caducado.
+    // ❌ Guardarlo en una variable o en estado al entrar: caduca en 1 h y queda el viejo.
+    if (authEnabled) {
+      const token = (await fetchAuthSession()).tokens?.accessToken.toString()
+      if (token) headers.set('Authorization', `Bearer ${token}`)
+    }
     const res = await fetch(`${API_URL}${path}`, { ...init, headers })
     // Solo se puede leer porque la API la expone por CORS (Access-Control-Expose-Headers).
     requestId = res.headers.get('X-Request-Id') ?? undefined

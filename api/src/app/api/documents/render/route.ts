@@ -1,3 +1,4 @@
+import { requireOwner } from "@/lib/auth";
 import { DocumentRenderInput, prepareDocument } from "@/lib/documents";
 import { body, handler, HttpError, json } from "@/lib/http";
 import { renderTemplate } from "@/lib/render";
@@ -17,6 +18,7 @@ const withSlot = semaphore(3, {
  * Vista previa de un borrador que NO está en la base (p. ej. un archivo local). No guarda nada.
  */
 export const POST = handler(async (req: Request) => {
+  await requireOwner(req); // antes de la cola: un anónimo no ocupa cupo
   try {
     return await withSlot(async () => {
       const input = await body(req, DocumentRenderInput);

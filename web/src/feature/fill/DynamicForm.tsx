@@ -87,7 +87,7 @@ export function DynamicForm({
     // si todo es válido (con los datos ya parseados: strings recortados por .trim()).
     <form className="dynamic-form" onSubmit={handleSubmit(onSubmit)} noValidate>
       {/* Arriba: en formularios largos se ve sin hacer scroll. */}
-      <div className="form-actions">
+      <div className="form-actions form-tools" role="group" aria-label="Rellenado rápido">
         <button type="button" onClick={fillDummy}>
           <Icon name="dice" /> Rellenar con datos de prueba
         </button>
@@ -123,7 +123,7 @@ export function DynamicForm({
         ) : null,
       )}
 
-      <div className="form-actions">
+      <div className="form-actions form-submit">
         <button type="submit" className="primary" disabled={submitting}>
           {submitLabel}
         </button>

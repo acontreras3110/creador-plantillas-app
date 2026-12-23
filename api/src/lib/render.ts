@@ -21,6 +21,33 @@ hb.registerHelper("ifEquals", function (this: unknown, a: unknown, b: unknown, o
   return String(a ?? "") === String(b ?? "") ? options.fn(this) : options.inverse(this);
 });
 
+// `{{log x}}` escribiría datos del usuario en la consola (los logs): fuera, con la instancia aislada.
+hb.unregisterHelper("log");
+
+// Tope por render: las listas anidadas multiplican (500 filas ^ 3 = 125 M de vueltas) y un bloque
+// grande repetido cientos de veces llena la memoria. Cuenta TODAS las vueltas de cualquier `each`.
+// Las vueltas internas se cuentan otra vez dentro del bloque que las contiene (sobreestima los
+// caracteres como mucho x profundidad): por eso el tope es holgado frente a una plantilla legítima.
+const MAX_ITERATIONS = 100_000;
+const MAX_CHARS = 20_000_000;
+let spent = { iterations: 0, chars: 0 }; // el render es síncrono: un solo render a la vez
+
+const builtinEach = hb.helpers.each as Handlebars.HelperDelegate;
+hb.registerHelper("each", function (this: unknown, context: unknown, options: Handlebars.HelperOptions) {
+  const fn = options?.fn;
+  if (!fn) return builtinEach.call(this, context, options); // uso inválido: que falle como siempre
+  const counted = (c: unknown, o?: Handlebars.HelperOptions) => {
+    const out = fn(c, o);
+    spent.iterations++;
+    spent.chars += out.length;
+    if (spent.iterations > MAX_ITERATIONS || spent.chars > MAX_CHARS) {
+      throw new HttpError(422, "La plantilla genera demasiado contenido (listas anidadas o bloques repetidos)", "plantilla_demasiado_grande");
+    }
+    return out;
+  };
+  return builtinEach.call(this, context, { ...options, fn: counted });
+});
+
 const Text = z.string().max(10_000);
 export const RenderInput = z.object({
   data: z.record(z.string().max(100), z.union([Text, z.array(z.record(z.string().max(100), Text)).max(500)])),
@@ -38,7 +65,7 @@ const isEmpty = (v: RenderData[string] | undefined) =>
  * los que faltan salen vacíos. Todo lo demás es el mismo camino que el PDF.
  */
 export function renderTemplate(
-  template: Pick<Template, "html" | "variables">,
+  template: Pick<Template, "variables"> & { html: string },
   data: RenderData,
   { requireAll = true }: { requireAll?: boolean } = {},
 ): string {
@@ -53,9 +80,11 @@ export function renderTemplate(
   const context = Object.fromEntries(Object.entries(data).filter(([k]) => known.has(k)));
 
   let output: string;
+  spent = { iterations: 0, chars: 0 };
   try {
     output = hb.compile(template.html)(context);
   } catch (e) {
+    if (e instanceof HttpError) throw e; // el tope de `each`
     // Helper desconocido ({{#formatoFecha}}), etc.
     // El mensaje de Handlebars cita trozos de la plantilla: al cliente sí, al log no.
     const detail = e instanceof Error ? e.message : String(e);

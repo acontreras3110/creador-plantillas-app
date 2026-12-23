@@ -3,11 +3,14 @@
 //
 // Funciones sin React: leer + reducir un archivo, y detectar/reemplazar imágenes externas.
 
+import { sniffImage, svgProblem, type SniffedImage } from './imageSniff'
+
 export const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml'
 
 // La API limita el HTML completo (schemas.ts): cada imagen debe ser razonablemente pequeña.
 export const MAX_TEMPLATE_CHARS = 3_000_000 // el mismo límite que la API
-const MAX_SIDE = 1600 // px: de sobra para el ancho de una hoja Carta
+const MAX_INPUT_IMAGE_BYTES = 10 * 1024 * 1024 // tope del archivo de entrada (antes de reducirlo)
+const MAX_SIDE =1600 // px: de sobra para el ancho de una hoja Carta
 const MAX_DATA_URL = 700_000 // caracteres (~500 KB de imagen)
 
 function readAsDataUrl(blob: Blob): Promise<string> {
@@ -19,17 +22,39 @@ function readAsDataUrl(blob: Blob): Promise<string> {
   })
 }
 
-/** Archivo -> data URL. Si es grande, se reduce con un <canvas> antes de incrustarlo. */
-export async function fileToDataUrl(file: File): Promise<string> {
-  if (!IMAGE_ACCEPT.split(',').includes(file.type)) {
-    throw new Error('Formato no admitido. Usa PNG, JPG, WebP, GIF o SVG.')
+const NOT_AN_IMAGE = 'El archivo no es una imagen válida (PNG, JPEG, GIF, WebP o SVG).'
+const ALLOWED = IMAGE_ACCEPT.split(',')
+
+/**
+ * Tipo REAL de la imagen según sus bytes. ❌ Confiar en `file.type`: sale de la extensión, así que
+ * un `.php` renombrado a `.jpg` pasaría. ✅ Se mira el contenido y manda el tipo detectado.
+ */
+async function verifyImage(file: Blob): Promise<SniffedImage> {
+  let type = sniffImage(new Uint8Array(await file.slice(0, 64).arrayBuffer()))
+  // Un SVG puede llevar un prólogo largo (comentarios): se vuelve a mirar con el texto entero.
+  if (!type && file.size <= MAX_DATA_URL) type = sniffImage(new Uint8Array(await file.arrayBuffer()))
+  if (!type || !ALLOWED.includes(type)) throw new Error(NOT_AN_IMAGE)
+  if (type === 'image/svg+xml') {
+    if (file.size > MAX_DATA_URL) throw new Error('El SVG es demasiado grande (máx. ~500 KB).')
+    // El motivo REAL (misma política que la API): no siempre son «scripts o enlaces externos».
+    const problem = svgProblem(await file.text())
+    if (problem) throw new Error(`El SVG no se puede usar: ${problem}.`)
   }
-  const original = await readAsDataUrl(file)
-  if (original.length <= MAX_DATA_URL) return original // pequeña: byte a byte
-  if (file.type === 'image/svg+xml') throw new Error('El SVG es demasiado grande (máx. ~500 KB).')
+  return type
+}
+
+/** Archivo -> data URL. Si es grande, se reduce con un <canvas> antes de incrustarlo. */
+export async function fileToDataUrl(file: Blob): Promise<string> {
+  // Antes de leer nada: `size` no carga el archivo en memoria.
+  if (file.size > MAX_INPUT_IMAGE_BYTES) throw new Error('La imagen supera 10 MB.')
+  const type = await verifyImage(file)
+  // El MIME del data: es el REAL, no el que declaró el navegador.
+  const read = await readAsDataUrl(file)
+  const original = `data:${type};base64,${read.slice(read.indexOf(',') + 1)}`
+  if (original.length <= MAX_DATA_URL) return original
 
   const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error('El archivo no es una imagen válida.')
+    throw new Error(NOT_AN_IMAGE)
   })
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
@@ -39,10 +64,10 @@ export async function fileToDataUrl(file: File): Promise<string> {
   bitmap.close()
 
   // JPG sigue como JPG. El resto puede tener transparencia: PNG y, si no cabe, WebP.
-  const types = file.type === 'image/jpeg' ? ['image/jpeg'] : ['image/png', 'image/webp']
-  for (const type of types) {
-    const out = canvas.toDataURL(type, 0.85)
-    if (out.length <= MAX_DATA_URL) return out
+  const types = type === 'image/jpeg' ? ['image/jpeg'] : ['image/png', 'image/webp']
+  for (const out of types) {
+    const url = canvas.toDataURL(out, 0.85)
+    if (url.length <= MAX_DATA_URL) return url
   }
   throw new Error('La imagen sigue siendo demasiado grande. Redúcela antes de subirla.')
 }

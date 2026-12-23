@@ -17,24 +17,18 @@ Proyecto de práctica para aplicar lo aprendido en `todo-react` (soy backend: Py
 - API: saneado QUIRÚRGICO (htmlparser2): corta solo script/iframe/link/meta http-equiv/on*/javascript:;
   el resto del documento queda byte a byte. Variables con el AST de Handlebars en el servidor
   (inválido -> 422). PUT = reemplazo completo.
-- Respuestas con `dataMapping` (molde `{ clave: "", lista: [{ campo: "" }] }`) DERIVADO del html en
-  cada lectura; `variables` queda para label/required.
+- Respuestas con `dataMapping` (molde `{ clave: "", lista: [{ campo: "" }] }`) calculado del html al guardar (col. `data_mapping`; legadas: en
+  cada lectura); `variables` queda para label/required.
 - Dev local: API `:3010` (`api/.env` -> Postgres `:55432`), web `VITE_API_URL` en `web/.env.local`.
   Tipos: `npm run gen:api` (web).
+- HTML de las plantillas en S3 (bucket propio de la API; S3Mock en local), no en Postgres: la BD guarda `html_key` +
+  `data_mapping` (el listado no lee S3). Sin `HTML_BUCKET` -> 503, sin respaldo en la BD. Filas legadas con `html` se leen igual.
 - PDF: escapar valores, re-sanear salida, Playwright sin JS ni red, timeout, navegador reutilizado,
   máx. 3 simultáneos. Docker runner = imagen oficial de Playwright (misma versión que el npm).
 
 # Plan
-- [x] Paso 0: esqueleto monorepo + GitHub
-- [x] Paso 1: API CRUD de plantillas (Drizzle + Postgres + tests PGlite)
-- [x] Paso 2: editor TipTap básico + toolbar
-- [x] Paso 3: nodo Variable + panel para insertar comodines
-- [x] Paso 3d: modo HTML con visor fiel (iframe) + Handlebars
-- [x] Paso 3e: un solo editor Diseño/Código sincronizados (TipTap retirado)
-- [x] Paso 4: guardar/cargar plantillas (useQuery/useMutation, cambios sin guardar, saneado quirúrgico)
-- [x] Paso 5: formulario dinámico (React Hook Form + Zod generado en runtime, listas con useFieldArray)
-- [x] Paso 6: render seguro + Playwright -> PDF Base64 + visor (POST /api/templates/{id}/pdf)
-- [x] Paso 7: extras (preview en vivo, cancelación, descarga)
+- [x] Pasos 0 a 7 completados (esqueleto, API CRUD, editor, formulario dinámico, PDF con Playwright, extras).
+  Detalle de cada paso en `README.md` y `web/NOTAS.md`.
 
 # Reglas de trabajo
 - Español, conciso, sin introducciones ni conclusiones.

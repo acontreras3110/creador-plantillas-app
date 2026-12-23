@@ -7,6 +7,7 @@ import { useRef, useState } from 'react'
 import { FilePicker } from '../compare/FilePicker'
 import { CopyButton } from '../fill/CopyButton'
 import { useObjectUrl } from '../fill/useObjectUrl'
+import { readBase64 } from '../../lib/readBase64'
 import { documentName } from './documentName'
 import { MAX_CHARS } from './parseBase64Pdf'
 import { Icon } from '../../lib/Icon'
@@ -17,16 +18,6 @@ const MAX_BYTES = Math.floor(MAX_CHARS / 4) * 3
 // ❌ Pintar millones de caracteres en un <textarea> congela la pestaña. Se muestra el principio;
 //    «Copiar» y «Descargar» llevan el texto completo.
 const PREVIEW_CHARS = 5_000
-
-/** data:...;base64,XXXX -> XXXX. FileReader convierte sin bloquear la interfaz. */
-function readBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result).replace(/^[^,]*,/, ''))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
-}
 
 // Fuera del componente: identidad estable (es dependencia del efecto de useObjectUrl).
 const textBlob = (text: string) => new Blob([text], { type: 'text/plain' })

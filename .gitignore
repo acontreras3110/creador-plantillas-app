@@ -8,3 +8,7 @@ dist/
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
+
+# Amplify
+.amplify/
+amplify_outputs*

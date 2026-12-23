@@ -10,3 +10,12 @@ const testDb = drizzle(client, { schema });
 await migrate(testDb, { migrationsFolder: "./drizzle" });
 
 vi.mock("@/db", () => ({ db: testDb }));
+
+// Los tests de la API van sin login; `auth.test.ts` lo activa para los suyos.
+process.env.AUTH_DISABLED = "1";
+
+// El HTML de las plantillas va a S3: en los tests, a un almacén en memoria (cada archivo tiene el suyo).
+import { setHtmlStore } from "@/lib/htmlStore";
+import { MemoryHtmlStore } from "./helpers/memoryHtmlStore";
+export const htmlStore = new MemoryHtmlStore();
+setHtmlStore(htmlStore);

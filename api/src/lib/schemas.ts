@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_PDF_MB } from "./pdfExtractInput";
 
 // Empieza por letra; letras, números, "_" y "-" (válido en Handlebars y seguro en un
 // atributo HTML). Se aceptan guiones/mayúsculas para coincidir con los datos de origen.
@@ -68,6 +69,17 @@ export const PdfOut = z.object({
   pdfBase64: z.string(),
   extracted: PdfExtracted.optional().meta({ description: "Solo si se pidieron `formats`" }),
   extractionError: z.string().optional().meta({ description: "La extracción falló o quedó incompleta (el PDF sí va)" }),
+});
+
+/** Entrada de `POST /api/documents/extract`: un PDF ya hecho (no se genera nada). */
+export const PdfExtractInput = z.object({
+  pdfBase64: z.string().min(1).meta({ description: `PDF en Base64 (solo el Base64, sin prefijo \`data:\`). Máx. ${MAX_PDF_MB} MB ya decodificado` }),
+});
+
+/** Salida de `POST /api/documents/extract`: los tres formatos, o `extractionError` si no se pudo. */
+export const PdfExtractOut = z.object({
+  extracted: PdfExtracted.optional(),
+  extractionError: z.string().optional().meta({ description: "La extracción falló o quedó incompleta" }),
 });
 
 export const RenderOut = z.object({ html: z.string() });

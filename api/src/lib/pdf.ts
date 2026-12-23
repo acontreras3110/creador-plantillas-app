@@ -1,4 +1,5 @@
 import { chromium, type Browser, type BrowserContext } from "playwright";
+import { inLambda } from "./env";
 import { marginCss, marginTemplate, reservedMargin, splitHeaderFooter } from "./headerFooter";
 import { HttpError } from "./http";
 import { log, outsideRequest } from "./logger";
@@ -9,6 +10,7 @@ import { semaphore } from "./semaphore";
  *
  * - UN navegador reutilizado (arrancarlo cuesta ~1 s); un CONTEXTO nuevo por petición
  *   (aislado: sin cookies/estado compartido) que se cierra siempre (finally).
+ *   Excepción, en Lambda: un navegador POR PDF (ver `chromiumArgs`).
  * - Sin JavaScript (`javaScriptEnabled: false`) y sin red (toda petición se aborta):
  *   aunque algo se colara en el HTML, no puede ejecutar ni llamar a nada.
  * - Timeout por petición y máximo de PDFs simultáneos (cada página consume memoria).
@@ -28,12 +30,14 @@ function getBrowser(): Promise<Browser> {
     const start = Date.now();
     log.info("pdf.getBrowser", "Arrancando Chromium");
     g.chromiumStatus = "arrancando";
-    g.browser = chromium.launch({ args: ["--disable-dev-shm-usage"] });
-    g.browser.then(
+    const launched = chromium.launch({ args: chromiumArgs() });
+    g.browser = launched;
+    launched.then(
       (b) => {
         g.chromiumStatus = "conectado";
         log.info("pdf.getBrowser", "Chromium listo", { version: b.version(), ms: Date.now() - start });
         b.on("disconnected", () => {
+          if (g.browser !== launched) return; // lo cerramos nosotros (Lambda)
           g.browser = undefined; // se cayó -> relanzar la próxima vez
           g.chromiumStatus = "desconectado";
           outsideRequest(() => log.error("pdf.getBrowser", "Chromium desconectado o caído"));
@@ -51,8 +55,30 @@ function getBrowser(): Promise<Browser> {
   return g.browser;
 }
 
-// Como mucho 3 PDFs a la vez; el resto espera en cola.
-const withSlot = semaphore(3, {
+/**
+ * Lambda no tiene /dev/shm y los Chromium multiproceso suelen caer allí. `--single-process` debilita
+ * el aislamiento (el renderizador comparte proceso con el navegador), por eso SOLO allí: el HTML
+ * sigue saneado, sin JavaScript y sin red. Playwright ya lanza Chromium sin sandbox por defecto.
+ * Con un solo proceso, Chromium se cae al cerrar un contexto y el siguiente PDF se queda colgado:
+ * por eso en Lambda (una petición por instancia) se cierra el navegador entero tras cada PDF.
+ */
+export const chromiumArgs = () => [
+  "--disable-dev-shm-usage",
+  ...(inLambda() ? ["--no-zygote", "--single-process", "--disable-gpu"] : []),
+];
+
+/** Solo Lambda: descarta el navegador; el siguiente PDF arranca otro. */
+async function closeBrowser(browser: Browser) {
+  g.browser = undefined;
+  g.chromiumStatus = "sin_arrancar";
+  await browser.close();
+}
+
+// Como mucho 3 PDFs a la vez (1 en Lambda, que comparte navegador); el resto espera en cola.
+const withSlot = semaphore(inLambda() ? 1 : 3, {
+  // Tope de cola (como en la vista previa): una avalancha no acumula HTML en memoria.
+  maxQueue: 20,
+  onFull: () => new HttpError(429, "Demasiados PDF a la vez: reintenta en un momento", "cola_llena"),
   onQueue: (posicion, enCurso) => log.info("pdf.queue", "PDF en cola", { posicion, enCurso }),
 });
 
@@ -97,6 +123,7 @@ function generate(html: string, timeoutMs: number, signal: AbortSignal | undefin
   return withSlot(async (queueMs) => {
     onStart(queueMs);
     const browser = await getBrowser();
+    const release = (context?: BrowserContext) => (inLambda() ? closeBrowser(browser) : context?.close());
     signal?.throwIfAborted();
     const context = await browser.newContext({ javaScriptEnabled: false });
     // No basta con cerrar el contexto al abortar y esperar el error: si se cierra mientras
@@ -107,17 +134,23 @@ function generate(html: string, timeoutMs: number, signal: AbortSignal | undefin
       onAbort = () => reject(signal!.reason);
       signal?.addEventListener("abort", onAbort, { once: true });
     });
+    // Plazo TOTAL: `setDefaultTimeout` no cubre `page.pdf()` y con encabezado/pie hay hasta 3 `setContent`.
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<never>((_, reject) => {
+      deadline = setTimeout(() => reject(Object.assign(new Error("Plazo total agotado"), { name: "TimeoutError" })), timeoutMs);
+    });
     try {
       signal?.throwIfAborted(); // abortado durante newContext: el listener ya no saltaría
-      // `race` se suscribe a las dos: la que pierda no queda como rechazo sin manejar.
-      return await Promise.race([printPage(context, html, timeoutMs), aborted]);
+      // `race` se suscribe a las tres: las que pierdan no quedan como rechazo sin manejar.
+      return await Promise.race([printPage(context, html, timeoutMs), aborted, expired]);
     } catch (e) {
       signal?.throwIfAborted(); // si falló estando abortado, es cancelación y no error
       if (e instanceof Error && e.name === "TimeoutError") throw new HttpError(504, "El PDF tardó demasiado", "pdf_timeout");
       throw e;
     } finally {
+      clearTimeout(deadline);
       signal?.removeEventListener("abort", onAbort);
-      await context.close();
+      await release(context);
     }
   }, signal);
 }

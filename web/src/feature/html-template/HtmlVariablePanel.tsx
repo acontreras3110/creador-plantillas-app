@@ -3,7 +3,7 @@
 // Diferencia con el modo visual: aquí las variables NO se "definen" a mano. Salen del
 // propio HTML (DERIVADAS del análisis con Handlebars). Lo único que se guarda como
 // estado es la configuración de cada una (obligatoria u opcional) -> `requiredByKey`.
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DetectedVariable } from './analyze'
 import { ConditionForm } from './ConditionForm'
 import type { Part } from './headerFooter'
@@ -15,8 +15,10 @@ import { MarginsSection } from './MarginsSection'
 import type { PageSize } from './pageSize'
 import type { Watermark } from './watermark'
 import { WatermarkSection } from './WatermarkSection'
-import { Icon } from '../../lib/Icon'
+import { Icon, type IconName } from '../../lib/Icon'
+import { useMediaQuery } from '../../lib/useMediaQuery'
 import { plural } from '../../lib/plural'
+import { useDismiss } from '../../lib/useDismiss'
 
 type HtmlVariablePanelProps = {
   variables: DetectedVariable[]
@@ -34,6 +36,19 @@ type HtmlVariablePanelProps = {
   margins: Margins | null
   onMarginsChange: (next: Margins | null) => void
 }
+
+// Herramientas del panel. En pantalla ancha cada una es un icono de la barra; en estrecha se ve todo apilado.
+const TOOLS = [
+  { id: 'variables', label: 'Variables', icon: 'tag', group: 'insert' },
+  { id: 'list', label: 'Nueva lista', icon: 'table', group: 'insert' },
+  { id: 'image', label: 'Imagen', icon: 'image', group: 'insert' },
+  { id: 'condition', label: 'Condición (si / si no)', icon: 'branch', group: 'insert' },
+  { id: 'header', label: 'Encabezado y pie', icon: 'headerFooter', group: 'page' },
+  { id: 'margins', label: 'Tamaño y márgenes', icon: 'ruler', group: 'page' },
+  { id: 'watermark', label: 'Marca de agua', icon: 'drop', group: 'page' },
+] as const satisfies readonly { id: string; label: string; icon: IconName; group: 'insert' | 'page' }[]
+
+type ToolId = (typeof TOOLS)[number]['id']
 
 export function HtmlVariablePanel({
   variables,
@@ -54,6 +69,91 @@ export function HtmlVariablePanel({
   const [query, setQuery] = useState('')
   const [newKey, setNewKey] = useState('')
 
+  // ---------- Barra de iconos (solo >900px) ----------
+  // Se guarda SOLO cuál está abierto (uno a la vez); si se ve la barra o no es DERIVADO de la pantalla.
+  const isRail = useMediaQuery('(min-width: 901px)')
+  const [active, setActive] = useState<ToolId | null>(null)
+  const openTool = isRail ? active : null
+  const asideRef = useRef<HTMLElement>(null)
+  const buttons = useRef(new Map<ToolId, HTMLButtonElement>())
+  // Último gesto DENTRO de la barra/panel (ms). Insertar enfoca el iframe y eso es un `blur` de la
+  // ventana; sin esta marca ese blur cerraría «Variables» tras cada inserción.
+  const lastInside = useRef(0)
+
+  // Cada tarjeta es un <details> (no controlado). En la barra el icono ya es el «abrir»: se dejan abiertas
+  // y su <summary> no es enfocable.
+  // ❌ Tab + Enter sobre el summary plegaba la tarjeta y, con pointer-events:none, no se podía reabrir.
+  // ✅ Sin foco en el summary, y se fuerza `open` cada vez que cambia el panel mostrado.
+  useEffect(() => {
+    asideRef.current?.querySelectorAll('details').forEach((d) => {
+      const summary = d.querySelector(':scope > summary')
+      if (isRail) {
+        d.open = true
+        summary?.setAttribute('tabindex', '-1')
+      } else summary?.removeAttribute('tabindex')
+    })
+  }, [isRail, openTool])
+
+  // Mientras hay un panel abierto: clic fuera y clic dentro del iframe de Diseño lo cierran
+  // (también tras insertar, cuando el foco ya está en el iframe).
+  useDismiss(openTool !== null, asideRef, () => setActive(null), () => Date.now() - lastInside.current <= 1000)
+
+  // Escape con el foco en la página: cierra y el foco vuelve al icono.
+  useEffect(() => {
+    if (!openTool) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setActive(null)
+      buttons.current.get(openTool)?.focus()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [openTool])
+
+  // El panel arranca donde está la barra (no en el borde de la ventana): su alto máximo es lo que queda
+  // debajo, medido al abrir, al redimensionar y al hacer scroll (la barra es sticky: su posición cambia).
+  // ❌ max-height: calc(100vh - 16px) -> en ventanas bajas el panel se salía por abajo.
+  useEffect(() => {
+    const aside = asideRef.current
+    if (!openTool || !aside) return
+    const fit = () => {
+      const room = window.innerHeight - aside.getBoundingClientRect().top - 16
+      aside.style.setProperty('--pane-max', `${Math.max(160, room)}px`)
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    window.addEventListener('scroll', fit, { passive: true })
+    return () => {
+      window.removeEventListener('resize', fit)
+      window.removeEventListener('scroll', fit)
+    }
+  }, [openTool])
+
+  /** Un panel de la barra. Siempre MONTADO (solo `hidden`): así no se pierde lo escrito en los formularios. */
+  // ❌ {openTool === id && children}: desmontar borraba lo escrito en ListForm/ConditionForm/búsqueda.
+  // ✅ montado siempre; en pantalla estrecha `hidden` es false y se ve todo apilado como antes.
+  const pane = (id: ToolId, children: ReactNode) => {
+    const tool = TOOLS.find((t) => t.id === id)
+    return (
+      <div
+        id={`tool-${id}`}
+        className="rail-pane"
+        role={isRail ? 'region' : undefined}
+        aria-label={isRail ? tool?.label : undefined}
+        hidden={isRail && openTool !== id}
+      >
+        {children}
+      </div>
+    )
+  }
+
+  // Tras insertar bien (null), Lista/Imagen/Condición cierran el panel; «Variables» se queda para insertar varias.
+  const insertAndClose = (snippet: string) => {
+    const error = onInsert(snippet)
+    if (error === null) setActive(null)
+    return error
+  }
+
   const q = query.trim().toLowerCase()
   const visible = q === '' ? variables : variables.filter((v) => v.key.toLowerCase().includes(q))
   const lists = variables.filter((v) => v.kind === 'list').length
@@ -63,10 +163,39 @@ export function HtmlVariablePanel({
   const validKey = /^[A-Za-z][\w-]{0,49}$/.test(cleanKey)
 
   return (
-    <aside className="variable-panel">
+    <aside
+      ref={asideRef}
+      className={`variable-panel${isRail ? ' is-rail' : ''}`}
+      onPointerDownCapture={() => (lastInside.current = Date.now())}
+      onKeyDownCapture={() => (lastInside.current = Date.now())}
+    >
+      {isRail && (
+        <div className="panel-rail" role="toolbar" aria-label="Herramientas" aria-orientation="vertical">
+          {TOOLS.map((t, i) => (
+            <span key={t.id} className="rail-item">
+              {i > 0 && t.group !== TOOLS[i - 1].group && <span className="rail-sep" aria-hidden="true" />}
+              <button
+                type="button"
+                ref={(el) => {
+                  if (el) buttons.current.set(t.id, el)
+                  else buttons.current.delete(t.id)
+                }}
+                className="rail-button"
+                aria-label={t.label}
+                title={t.label}
+                aria-expanded={openTool === t.id}
+                aria-controls={`tool-${t.id}`}
+                onClick={() => setActive((now) => (now === t.id ? null : t.id))}
+              >
+                <Icon name={t.icon} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       <section className="panel-group" aria-labelledby="panel-insertar">
         <h2 id="panel-insertar">Insertar</h2>
-        <details className="panel-card" open>
+        {pane('variables', <details className="panel-card" open>
           <summary>
             <Icon name="tag" /> Variables{' '}
             <span className="count">
@@ -138,11 +267,11 @@ export function HtmlVariablePanel({
               Insertar en el cursor
             </button>
           </form>
-        </details>
+        </details>)}
 
-        <ListForm existingKeys={variables.map((v) => v.key)} onInsert={onInsert} disabled={insertDisabled} />
+        {pane('list', <ListForm existingKeys={variables.map((v) => v.key)} onInsert={insertAndClose} disabled={insertDisabled} />)}
 
-        <details className="panel-card image-section">
+        {pane('image', <details className="panel-card image-section">
           <summary>
             <Icon name="image" /> Imagen
           </summary>
@@ -151,21 +280,24 @@ export function HtmlVariablePanel({
             <ImageButton
               label="Cargar imagen e insertar"
               disabled={insertDisabled}
-              onPick={(dataUrl, fileName) => onInsert(imageTag(dataUrl, fileName))}
+              onPick={(dataUrl, fileName) => insertAndClose(imageTag(dataUrl, fileName))}
             />
           </div>
-        </details>
+        </details>)}
 
-        <ConditionForm
-          variableKeys={variables.filter((v) => v.kind === 'value').map((v) => v.key)}
-          onInsert={onInsert}
-          disabled={insertDisabled}
-        />
+        {pane(
+          'condition',
+          <ConditionForm
+            variableKeys={variables.filter((v) => v.kind === 'value').map((v) => v.key)}
+            onInsert={insertAndClose}
+            disabled={insertDisabled}
+          />,
+        )}
       </section>
 
       <section className="panel-group" aria-labelledby="panel-pagina">
         <h2 id="panel-pagina">Página</h2>
-        <details className="panel-card">
+        {pane('header', <details className="panel-card">
           <summary>
             <Icon name="headerFooter" /> Encabezado y pie
           </summary>
@@ -178,11 +310,11 @@ export function HtmlVariablePanel({
               {hasFooter ? 'Quitar pie de página' : 'Agregar pie con número de página'}
             </button>
           </div>
-        </details>
+        </details>)}
 
-        <MarginsSection pageSize={pageSize} onPageSizeChange={onPageSizeChange} margins={margins} onChange={onMarginsChange} />
+        {pane('margins', <MarginsSection pageSize={pageSize} onPageSizeChange={onPageSizeChange} margins={margins} onChange={onMarginsChange} />)}
 
-        <WatermarkSection watermark={watermark} onChange={onWatermarkChange} />
+        {pane('watermark', <WatermarkSection watermark={watermark} onChange={onWatermarkChange} />)}
       </section>
     </aside>
   )

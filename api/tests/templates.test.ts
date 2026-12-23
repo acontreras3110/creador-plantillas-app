@@ -29,7 +29,7 @@ describe("saneado quirúrgico", () => {
       `<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"/><style>.a{color:red}</style></head>` +
       `<body><div class="page" style="width:8.5in" data-dynamic><!-- nota -->` +
-      `<img src="data:image/png;base64,iVBOR=" alt=x>` +
+      `<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAfbLI3wAAAABJRU5ErkJggg==" alt=x>` +
       `<table><tbody>{{#each coberturas}}<tr><td>{{this.codigo}}</td></tr>{{/each}}</tbody></table>` +
       `{{#ifEquals medio-pago "1"}}<b>PAT</b>{{/ifEquals}} {{> parcial}}</div></body></html>`;
     expect(sanitizeTemplateHtml(doc)).toBe(doc);
@@ -107,6 +107,7 @@ describe("CRUD /api/templates", () => {
       "/api/health",
       "/api/documents/render",
       "/api/documents/pdf",
+      "/api/documents/extract",
       "/api/templates",
       "/api/templates/{id}",
       "/api/templates/{id}/render",

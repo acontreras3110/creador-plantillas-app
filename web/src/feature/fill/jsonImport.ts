@@ -11,8 +11,8 @@ import { labelFromKey } from '../template/types'
 import { buildSchema, type FormField, type FormValues, type ListRow } from './formModel'
 
 // Los mismos límites que la API (api/src/lib/render.ts).
-const MAX_TEXT = 10_000
-const MAX_ROWS = 500
+export const MAX_TEXT = 10_000
+export const MAX_ROWS = 500
 
 export type ImportProblem = {
   message: string

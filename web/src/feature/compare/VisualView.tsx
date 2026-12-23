@@ -1,11 +1,14 @@
 // Vista «Visual»: A, B y la imagen de diferencias (rojo = píxeles distintos) de UNA página.
 import { useState } from 'react'
 import type { CompareResult, PageResult } from './comparePdfs'
-import { useBlobUrl } from './useBlobUrl'
+import { useObjectUrl } from '../fill/useObjectUrl'
 import { Icon } from '../../lib/Icon'
 
+// Fuera del componente: identidad ESTABLE (es dependencia del efecto de useObjectUrl).
+const asIs = (blob: Blob) => blob
+
 function PageImage({ blob, alt, title }: { blob: Blob; alt: string; title: string }) {
-  const url = useBlobUrl(blob)
+  const url = useObjectUrl(blob, asIs)
   return (
     <figure>
       <figcaption>{title}</figcaption>

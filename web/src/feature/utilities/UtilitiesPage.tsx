@@ -7,10 +7,11 @@
 import { useState } from 'react'
 import { Base64Page } from '../base64/Base64Page'
 import { ComparePage } from '../compare/ComparePage'
+import { PdfExtractPage } from '../pdf-extract/PdfExtractPage'
 import { Icon } from '../../lib/Icon'
 
 export function UtilitiesPage() {
-  const [tool, setTool] = useState<'compare' | 'base64'>('compare')
+  const [tool, setTool] = useState<'compare' | 'base64' | 'pdfText'>('compare')
 
   return (
     <div className="utilities">
@@ -21,12 +22,18 @@ export function UtilitiesPage() {
         <button type="button" aria-pressed={tool === 'base64'} onClick={() => setTool('base64')}>
           <Icon name="code" /> Base64 ⇄ PDF
         </button>
+        <button type="button" aria-pressed={tool === 'pdfText'} onClick={() => setTool('pdfText')}>
+          <Icon name="file" /> PDF a texto
+        </button>
       </div>
       <div hidden={tool !== 'compare'}>
         <ComparePage />
       </div>
       <div hidden={tool !== 'base64'}>
         <Base64Page />
+      </div>
+      <div hidden={tool !== 'pdfText'}>
+        <PdfExtractPage />
       </div>
     </div>
   )

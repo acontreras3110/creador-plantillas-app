@@ -1,3 +1,4 @@
+import { authMode } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { checkDb } from "@/lib/health";
 import { currentLevel, log } from "@/lib/logger";
@@ -48,8 +49,14 @@ export function start() {
     logLevel: currentLevel(),
     logFile: Boolean(process.env.LOG_FILE),
     cors: env.corsOrigins.join(","),
+    auth: authMode(),
     db: describeDatabase(process.env.DATABASE_URL),
   });
+  if (authMode() === "desactivada") {
+    log.warn("auth.config", "AUTH_DISABLED=1: la API atiende sin identificar a nadie (solo para desarrollo)");
+  } else if (authMode() === "sin_configurar") {
+    log.error("auth.config", "Faltan COGNITO_USER_POOL_ID y COGNITO_CLIENT_ID: las rutas protegidas responden 503");
+  }
   // Sin await: el servidor no espera a la BD para empezar a escuchar.
   const begin = Date.now();
   void checkDb(5000).then((ok) => {

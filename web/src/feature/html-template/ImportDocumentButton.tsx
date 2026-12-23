@@ -4,6 +4,20 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { importDocx, importPdf, type Imported, type PdfMode } from './importDocument'
 import { Icon } from '../../lib/Icon'
 
+const MAX_INPUT_BYTES = 25 * 1024 * 1024 // 25 MB
+
+/** El nombre no basta: un .docx es un ZIP («PK\x03\x04») y un PDF empieza por «%PDF-». */
+async function checkHeader(file: File, kind: 'docx' | 'pdf'): Promise<string | null> {
+  if (file.size > MAX_INPUT_BYTES) return 'El archivo supera 25 MB.'
+  const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer())
+  if (kind === 'docx') {
+    return head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04
+      ? null
+      : 'El archivo no es un Word (.docx) válido.'
+  }
+  return new TextDecoder().decode(head).includes('%PDF-') ? null : 'El archivo no es un PDF válido.'
+}
+
 type ImportDocumentButtonProps = {
   onImport: (html: string, fileName: string) => void
 }
@@ -37,10 +51,18 @@ export function ImportDocumentButton({ onImport }: ImportDocumentButtonProps) {
     input.value = '' // permite volver a elegir el mismo archivo
     if (!file) return
     const name = file.name.toLowerCase()
-    if (name.endsWith('.docx')) void run(file, () => importDocx(file))
-    else if (name.endsWith('.pdf')) {
-      setPdf(file)
-      dialogRef.current?.showModal()
+    const kind = name.endsWith('.docx') ? 'docx' : name.endsWith('.pdf') ? 'pdf' : null
+    if (kind) {
+      void checkHeader(file, kind)
+        .then((problem) => {
+          if (problem) return setMessage(problem)
+          if (kind === 'docx') void run(file, () => importDocx(file))
+          else {
+            setPdf(file)
+            dialogRef.current?.showModal()
+          }
+        })
+        .catch(() => setMessage('No se pudo leer el archivo.'))
     } else setMessage('Solo .docx o .pdf (un .doc antiguo hay que guardarlo como .docx).')
   }
 

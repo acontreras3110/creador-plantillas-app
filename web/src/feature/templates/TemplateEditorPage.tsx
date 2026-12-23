@@ -21,14 +21,20 @@ import { HtmlTemplateWorkspace, type TemplateDraft } from '../html-template/Html
 import { BLANK_TEMPLATE } from '../html-template/blankTemplate'
 import type { LocalDocument } from '../local/localFolder'
 import { UtilitiesPage } from '../utilities/UtilitiesPage'
+import { storageEnabled } from '../auth/config'
+import { MyPdfsPage } from '../pdfs/MyPdfsPage'
 import { useTemplate } from './queries'
 import { Icon } from '../../lib/Icon'
 
 const NEW_DRAFT: TemplateDraft = { name: '', folder: '', html: BLANK_TEMPLATE, variables: [] }
 
-// `headerEnd`: lo que va al final de la cabecera (estado de la API, tema). La cabecera se pinta
+// `headerEnd`: lo que va al final de la cabecera (estado de la API, menú de usuario). La cabecera se pinta
 // aquí porque las pestañas comparten su fila y su estado (`tab`) vive en este componente.
-export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
+// ❌ Subir `tab` a App solo para que el menú abra «Mis PDF» (App pasaría a saber de pestañas).
+// ✅ `headerEnd` es una función: este componente le entrega lo que necesita (abrir «Mis PDF» y si está activo).
+export type HeaderEndApi = { openPdfs: () => void; pdfsActive: boolean }
+
+export function TemplateEditorPage({ headerEnd }: { headerEnd: (api: HeaderEndApi) => ReactNode }) {
   // Origen del documento: la base (`id`), un archivo (`local`) o ninguno todavía (nueva).
   // ❌ Un id y aparte "el archivo abierto": podían quedar los dos y «Guardar» pisar la plantilla.
   // ✅ Se fijan juntos: un documento local SIEMPRE lleva id null (nunca hace PUT).
@@ -38,7 +44,7 @@ export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
     id: null,
     n: 0,
   })
-  const [tab, setTab] = useState<'edit' | 'fill' | 'utils'>('edit')
+  const [tab, setTab] = useState<'edit' | 'fill' | 'pdfs' | 'utils'>('edit')
   const template = useTemplate(session.id)
 
   // "Abre esta plantilla" (o null = nueva). Siempre vuelve al editor.
@@ -81,7 +87,7 @@ export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
           <Icon name="tools" /> Utilidades
         </button>
       </nav>
-      <div className="header-end">{headerEnd}</div>
+      <div className="header-end">{headerEnd({ openPdfs: () => setTab('pdfs'), pdfsActive: tab === 'pdfs' })}</div>
     </header>
   )
 
@@ -126,6 +132,12 @@ export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
           onLocalSaved={localSaved}
         />
       </div>
+      {storageEnabled && (
+        <div hidden={tab !== 'pdfs'}>
+          {/* active: la lista solo se pide al abrir la pestaña. */}
+          <MyPdfsPage active={tab === 'pdfs'} />
+        </div>
+      )}
       {/* Siempre montada (oculta): conserva archivos y resultado al cambiar de pestaña. */}
       <div hidden={tab !== 'utils'}>
         <UtilitiesPage />

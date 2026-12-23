@@ -62,10 +62,6 @@ export async function body<S extends z.ZodType>(req: Request, schema: S): Promis
   return parse(schema, raw);
 }
 
-export function query<S extends z.ZodType>(req: Request, schema: S): z.output<S> {
-  return parse(schema, Object.fromEntries(new URL(req.url).searchParams));
-}
-
 export function parseId(raw: string): number {
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 1) throw new HttpError(404, "No encontrado", "id_invalido");
@@ -106,6 +102,7 @@ export function handler<Args extends unknown[]>(
         }
       }
       res.headers.set("X-Request-Id", requestId);
+      if (res.status === 401) res.headers.set("WWW-Authenticate", "Bearer");
 
       const { status } = res;
       const [level, message] =

@@ -6,23 +6,18 @@
 //  Sigue en el historial de git como referencia.)
 import { TemplateEditorPage } from './feature/templates/TemplateEditorPage'
 import { ApiStatus } from './feature/health/ApiStatus'
-import { setTheme, useTheme } from './lib/theme'
-import { Icon } from './lib/Icon'
+import { UserMenu } from './feature/auth/UserMenu'
 
 function App() {
-  const theme = useTheme()
-
   return (
     <main className="app app-html">
       <TemplateEditorPage
-        headerEnd={
+        headerEnd={({ openPdfs, pdfsActive }) => (
           <>
             <ApiStatus />
-            <button type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-              <Icon name={theme === 'dark' ? 'sun' : 'moon'} /> {theme === 'dark' ? 'Claro' : 'Oscuro'}
-            </button>
+            <UserMenu openPdfs={openPdfs} pdfsActive={pdfsActive} />
           </>
-        }
+        )}
       />
     </main>
   )

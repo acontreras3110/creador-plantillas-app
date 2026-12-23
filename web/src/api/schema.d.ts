@@ -90,8 +90,44 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description Falta el token o no es válido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Error */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
                 /** @description Error */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Error */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Autenticación no configurada o no disponible */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -148,6 +184,15 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description Falta el token o no es válido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
                 /** @description Error */
                 422: {
                     headers: {
@@ -157,8 +202,102 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description Autenticación no configurada o no disponible */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
                 /** @description Error */
                 504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Extraer el contenido (Markdown, texto y JSON) de un PDF en Base64; no guarda nada */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PdfExtractInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PdfExtractOut"];
+                    };
+                };
+                /** @description Error */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Falta el token o no es válido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Error */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Error */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Autenticación no configurada o no disponible */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -200,6 +339,24 @@ export interface paths {
                         "application/json": components["schemas"]["TemplateList"];
                     };
                 };
+                /** @description Falta el token o no es válido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Autenticación no configurada o no disponible */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
             };
         };
         put?: never;
@@ -226,8 +383,26 @@ export interface paths {
                         "application/json": components["schemas"]["TemplateOut"];
                     };
                 };
+                /** @description Falta el token o no es válido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
                 /** @description Error */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Autenticación no configurada o no disponible */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -273,8 +448,26 @@ export interface paths {
                         "application/json": components["schemas"]["TemplateOut"];
                     };
                 };
+                /** @description Falta el token o no es válido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
                 /** @description Error */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Autenticación no configurada o no disponible */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -309,6 +502,15 @@ export interface paths {
                         "application/json": components["schemas"]["TemplateOut"];
                     };
                 };
+                /** @description Falta el token o no es válido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
                 /** @description Error */
                 404: {
                     headers: {
@@ -320,6 +522,15 @@ export interface paths {
                 };
                 /** @description Error */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Autenticación no configurada o no disponible */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -349,8 +560,26 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Falta el token o no es válido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
                 /** @description Error */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Autenticación no configurada o no disponible */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -410,6 +639,15 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description Falta el token o no es válido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
                 /** @description Error */
                 404: {
                     headers: {
@@ -421,6 +659,15 @@ export interface paths {
                 };
                 /** @description Error */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Autenticación no configurada o no disponible */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -472,6 +719,15 @@ export interface paths {
                         "application/json": components["schemas"]["PdfOut"];
                     };
                 };
+                /** @description Falta el token o no es válido */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
                 /** @description Error */
                 404: {
                     headers: {
@@ -483,6 +739,15 @@ export interface paths {
                 };
                 /** @description Error */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Autenticación no configurada o no disponible */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -688,6 +953,20 @@ export interface components {
                 json?: string;
             };
             /** @description La extracción falló o quedó incompleta (el PDF sí va) */
+            extractionError?: string;
+        };
+        PdfExtractInput: {
+            /** @description PDF en Base64 (solo el Base64, sin prefijo `data:`) */
+            pdfBase64: string;
+        };
+        PdfExtractOut: {
+            extracted?: {
+                markdown?: string;
+                text?: string;
+                /** @description JSON indentado: páginas y sus elementos de texto */
+                json?: string;
+            };
+            /** @description La extracción falló o quedó incompleta */
             extractionError?: string;
         };
         HealthOut: {

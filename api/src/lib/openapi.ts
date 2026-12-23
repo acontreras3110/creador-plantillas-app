@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_PDF_MB } from "./pdfExtractInput";
 import * as S from "./schemas";
 import { DocumentPdfInput, DocumentRenderInput } from "./documents";
 import { PdfInput, RenderInput } from "./render";
@@ -15,6 +16,8 @@ const schemas = {
   DocumentRenderInput,
   DocumentPdfInput,
   PdfOut: S.PdfOut,
+  PdfExtractInput: S.PdfExtractInput,
+  PdfExtractOut: S.PdfExtractOut,
   HealthOut: S.HealthOut,
   RenderOut: S.RenderOut,
 };
@@ -26,16 +29,36 @@ const err = { description: "Error", content: content("ApiError") };
 const idParam = { name: "id", in: "path", required: true, schema: { type: "integer" } };
 const ok = (n: Name) => ({ description: "OK", content: content(n) });
 
+const PROTECTED = /^\/api\/(templates|documents)(\/|$)/;
+
+/** Añade a las rutas protegidas el candado (Swagger: botón «Authorize») y sus respuestas 401/503. */
+function secure<T extends Record<string, object>>(paths: T): T {
+  for (const [path, item] of Object.entries(paths)) {
+    if (!PROTECTED.test(path)) continue;
+    for (const [method, operation] of Object.entries(item)) {
+      if (method === "parameters") continue;
+      const op = operation as { security?: unknown; responses: Record<string, unknown> };
+      op.security = [{ bearerAuth: [] }];
+      op.responses["401"] = { description: "Falta el token o no es válido", content: content("ApiError") };
+      op.responses["503"] = { description: "Autenticación no configurada o no disponible", content: content("ApiError") };
+    }
+  }
+  return paths;
+}
+
 export function buildOpenApi() {
   return {
     openapi: "3.1.0",
     info: { title: "Templates API", version: "0.1.0" },
     components: {
+      securitySchemes: {
+        bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT", description: "Access token de Cognito" },
+      },
       schemas: Object.fromEntries(
         Object.entries(schemas).map(([k, s]) => [k, z.toJSONSchema(s, { io: k === "TemplateInput" || k.startsWith("Document") ? "input" : "output" })]),
       ),
     },
-    paths: {
+    paths: secure({
       "/api/health": {
         get: {
           tags: ["system"], summary: "Estado: base de datos y Chromium (sin arrancarlo)",
@@ -53,7 +76,14 @@ export function buildOpenApi() {
         post: {
           tags: ["documents"], summary: "Generar PDF de un borrador sin guardarlo",
           requestBody: { required: true, content: content("DocumentPdfInput") },
-          responses: { "200": ok("PdfOut"), "400": err, "422": err, "504": err },
+          responses: { "200": ok("PdfOut"), "400": err, "413": err, "422": err, "504": err },
+        },
+      },
+      "/api/documents/extract": {
+        post: {
+          tags: ["documents"], summary: `Extraer el contenido (Markdown, texto y JSON) de un PDF en Base64 (máx. ${MAX_PDF_MB} MB); no guarda nada`,
+          requestBody: { required: true, content: content("PdfExtractInput") },
+          responses: { "200": ok("PdfExtractOut"), "400": err, "413": err, "422": err },
         },
       },
       "/api/templates": {
@@ -61,7 +91,7 @@ export function buildOpenApi() {
         post: {
           tags: ["templates"], summary: "Crear plantilla",
           requestBody: { required: true, content: content("TemplateInput") },
-          responses: { "201": ok("TemplateOut"), "422": err },
+          responses: { "201": ok("TemplateOut"), "409": err, "422": err },
         },
       },
       "/api/templates/{id}": {
@@ -87,9 +117,9 @@ export function buildOpenApi() {
         post: {
           tags: ["templates"], summary: "Generar PDF (Base64) con los datos del formulario y, opcionalmente, extraer su contenido",
           requestBody: { required: true, content: content("PdfInput") },
-          responses: { "200": ok("PdfOut"), "404": err, "422": err, "504": err },
+          responses: { "200": ok("PdfOut"), "404": err, "413": err, "422": err, "504": err },
         },
       },
-    },
+    }),
   };
 }

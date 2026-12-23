@@ -31,8 +31,9 @@ export async function importDocx(file: File): Promise<Imported> {
   const convertImage = mammoth.images.imgElement(async (image) => {
     try {
       const bytes = await image.readAsArrayBuffer()
-      // Mismo camino que «Cargar imagen»: se reduce si es grande.
-      return { src: await fileToDataUrl(new File([bytes], 'imagen', { type: image.contentType })) }
+      // Mismo camino que «Cargar imagen»: el tipo se verifica por bytes (el `contentType` del DOCX
+      // lo escribe quien hizo el archivo) y se reduce si es grande.
+      return { src: await fileToDataUrl(new Blob([bytes])) }
     } catch {
       skipped++ // formatos que el navegador no sabe leer (EMF, WMF...)
       return { src: 'data:,' }
@@ -43,7 +44,7 @@ export async function importDocx(file: File): Promise<Imported> {
   })
   const html = inBlankPage(result.value.replace(/<img [^>]*src="data:,"[^>]*>/g, ''))
   checkSize(html)
-  return { html, warnings: skipped ? [`${skipped} imagen(es) en un formato no admitido no se importaron.`] : [] }
+  return { html, warnings: skipped ? [`${skipped} imagen(es) en un formato no admitido, no válidas o de más de 10 MB no se importaron.`] : [] }
 }
 
 async function openPdf(file: File) {

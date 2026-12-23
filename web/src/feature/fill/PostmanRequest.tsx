@@ -14,6 +14,7 @@ import { CopyButton } from './CopyButton'
 import { blobOf } from './extractFormats'
 import { missingRequired, toPdfData, type FormField, type FormValues } from './formModel'
 import { useObjectUrl } from './useObjectUrl'
+import { authEnabled } from '../auth/config'
 import { Icon } from '../../lib/Icon'
 
 // Fuera del componente: identidad ESTABLE (es dependencia del efecto de useObjectUrl).
@@ -46,6 +47,14 @@ export function PostmanRequest({ control, fields, templateId }: PostmanRequestPr
         En Postman: Body → raw → JSON. Para recibir además el contenido del PDF, agrega junto a <code>"data"</code>:{' '}
         <code>"formats": ["markdown","text","json"]</code>
       </p>
+      {/* El token NO se pinta ni se copia desde aquí: es una credencial. */}
+      {authEnabled && (
+        <p className="muted postman-help">
+          Con inicio de sesión hace falta además la cabecera <code>Authorization: Bearer &lt;access token&gt;</code> (sin
+          ella, 401). El token está en DevTools → Network → una petición a la API → Request Headers; caduca (1 h por
+          defecto).
+        </p>
+      )}
       {missing.length > 0 && (
         <p className="result-notice" role="status">
           <Icon name="warning" /> Faltan datos obligatorios ({missing.map((f) => f.label).join(', ')}): la API responderá 422.

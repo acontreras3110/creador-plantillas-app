@@ -1,0 +1,52 @@
+/* Pestaña «Mis PDF» y botón «Guardar». */
+.my-pdfs {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.my-pdfs-header,
+.my-pdfs-list li,
+.my-pdfs-actions,
+.pdf-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.my-pdfs-header h2 {
+  margin: 8px 0;
+  font-size: 1.1rem;
+}
+
+.my-pdfs-header button {
+  margin-left: auto;
+}
+
+.my-pdfs-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.my-pdfs-list li {
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* min-width 0: un nombre larguísimo baja de línea en vez de ensanchar la página. */
+.my-pdfs-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.my-pdfs-list li > p {
+  flex-basis: 100%;
+  margin: 0;
+}

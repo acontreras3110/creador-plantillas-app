@@ -1,0 +1,41 @@
+/* «PDF a texto»: solo lo que no existe ya (pestañas, zona de archivo y contenido salen de index.css). */
+.pdf-extract {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pdf-extract-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--muted, inherit);
+}
+
+.pdf-extract-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.pdf-extract-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* El Markdown trae párrafos largos: baja de línea (en «Rellenar» lo hace `.fill-result pre.wrap`).
+   Texto y JSON conservan sus columnas con scroll DENTRO del bloque, no en toda la página. */
+.pdf-extract pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.pdf-extract pre.wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

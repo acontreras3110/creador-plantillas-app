@@ -1,4 +1,4 @@
-// Desplegable «abrir plantilla» como árbol de secciones.
+// Desplegable «Mis plantillas»: árbol de categorías.
 //
 // Abrir y cerrar cada nivel lo hace el propio <details> del navegador: no hace falta estado.
 import { useRef } from 'react'
@@ -30,12 +30,16 @@ export function TemplatePicker({ tree, current, disabled, onOpen }: TemplatePick
         if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.removeAttribute('open')
       }}
     >
-      <summary aria-label="Abrir plantilla">
+      {/* ❌ Mostrar el nombre de la plantilla actual: ya está en el campo «Nombre». ✅ Etiqueta fija «Mis plantillas». */}
+      <summary
+        aria-label="Mis plantillas: abrir otra o crear una nueva"
+        title="Abre una plantilla que ya guardaste o crea una nueva"
+      >
         {disabled ? (
           'Cargando…'
         ) : (
           <>
-            <Icon name={current ? 'file' : 'folder'} /> {current ? current.name : 'Abrir plantilla'}
+            <Icon name="folder" /> Mis plantillas
           </>
         )}
       </summary>
