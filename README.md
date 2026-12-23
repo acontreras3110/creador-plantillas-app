@@ -14,8 +14,8 @@ formulario a partir de ella y, al rellenarlo, el servidor devuelve el **PDF** fi
 5. **Probar en Postman**: la pestaña **Postman** muestra el método, la URL y el JSON `{ "data": … }` con lo
    que hay en el formulario, listos para copiar o descargar (no hace falta generar el PDF).
 
-Las plantillas se guardan en la base de datos o, en Chrome y Edge, como `.html` en una
-[carpeta de tu equipo](#carpeta-local). En **Utilidades** están «Comparar PDF» y «Base64 ⇄ PDF».
+Las plantillas se guardan en la API (metadatos en Postgres, [HTML en S3](#html-de-las-plantillas-s3)) o, en Chrome y Edge, como `.html` en una
+[carpeta de tu equipo](#carpeta-local). En **Utilidades** están «Comparar PDF», «Base64 ⇄ PDF» y «PDF a texto».
 
 Con [inicio de sesión](#inicio-de-sesión-cognito) (AWS Cognito) cada usuario ve **solo sus plantillas** y puede guardar
 sus PDF en la nube ([Mis PDF](#mis-pdf-s3)).
@@ -78,7 +78,8 @@ flowchart LR
 | **Playwright** (Chromium) | Convertir el HTML rellenado en PDF, sin JS ni red |
 | **LiteParse** (`@llamaindex/liteparse`) | Extraer el contenido del PDF (Markdown, texto, JSON), sin OCR ni red |
 | **Vitest** + **PGlite** | Tests con un Postgres en memoria (sin Docker) |
-| **Docker** + **Compose** | `db` → `migrate` → `api` |
+| **Docker** + **Compose** | `db` → `migrate` → `api`, más `s3` (S3Mock) como S3 local |
+| **@aws-sdk/client-s3** | Guardar y leer el HTML de las plantillas en S3 (S3Mock en local) |
 | **AWS Lambda Web Adapter** + SDK de SSM | [Despliegue en Lambda](#desplegar-en-aws-lambda--neon--amplify-hosting): la misma API, con la cadena de conexión en SSM |
 
 ### Backend en la nube (`amplify/`)
@@ -128,8 +129,8 @@ secretos. La app **no** importa ese archivo. Para borrar lo creado: `npx ampx sa
 
 ## Mis PDF (S3)
 
-Con sesión iniciada y S3 configurado, junto al PDF generado aparece **Guardar** (no es automático) y en la cabecera la
-pestaña **Mis PDF**: nombre, fecha, tamaño, **Ver** y **Descargar** (URL firmada de 5 minutos) y **Borrar** con
+Con sesión iniciada y S3 configurado, junto al PDF generado aparece **Guardar** (no es automático) y en el menú de
+usuario de la cabecera (botón de cuenta) la opción **Mis PDF**: nombre, fecha, tamaño, **Ver** y **Descargar** (URL firmada de 5 minutos) y **Borrar** con
 confirmación. Sirve también para los borradores de la carpeta local.
 
 - El navegador habla **directamente con S3** (`aws-amplify/storage`); la API no interviene.
@@ -137,7 +138,11 @@ confirmación. Sirve también para los borradores de la carpeta local.
   solo para su dueño. Sin acceso de invitados ni de otros usuarios.
 - Cada archivo se llama `<fecha de generación>_<nombre de la plantilla>.pdf`: no se pisan y guardar dos veces el mismo
   PDF no lo duplica.
-- Los PDF quedan en AWS (contienen los datos del formulario) hasta que se borran.
+- Los PDF contienen los datos del formulario y quedan en AWS hasta que **tú los borras o pasan 90 días**: la regla de
+  ciclo de vida borra automáticamente todo lo del prefijo `pdfs/` a los 90 días; las subidas multipart incompletas se
+  abortan a los 7. La regla se aplica **también a los PDF que ya existían** (cuenta la antigüedad del objeto, no la
+  fecha del despliegue): al desplegarla se borrarán los de más de 90 días. Para cambiarlo, edita `PDF_RETENTION_DAYS`
+  en `amplify/backend.ts`. Tope de tamaño: no existe en S3/IAM; la web rechaza guardar PDF > 25 MB.
 
 Para activarlo, despliega (`npx ampx sandbox --once`) y copia de `amplify_outputs.json` a `web/.env.local`:
 
@@ -288,12 +293,12 @@ aws ecr put-lifecycle-policy --repository-name cdk-hnb659fds-container-assets-<c
 
 ## Tema claro y oscuro
 
-Botón **Oscuro / Claro** en la cabecera; se recuerda en `localStorage` (`web/src/lib/theme.ts`). Cambia la
+Opción **Oscuro / Claro** en el menú de usuario de la cabecera; se recuerda en `localStorage` (`web/src/lib/theme.ts`). Cambia la
 interfaz y el editor de código. La hoja del documento sigue blanca, como saldrá en el PDF.
 
 ## Utilidades
 
-Pestaña **Utilidades**, con dos subpestañas. No dependen de la plantilla abierta y conservan archivos y
+Pestaña **Utilidades**, con tres subpestañas. No dependen de la plantilla abierta y conservan archivos y
 resultados al cambiar de pestaña.
 
 ### Comparar PDF
@@ -308,42 +313,48 @@ Límites: 20 MB y 100 páginas por archivo; PDF con contraseña, dañado o sin t
 Pega un Base64 (solo, como `data:` URL o la respuesta JSON de la API con `pdfBase64`), o elige un
 archivo `.txt`/`.json`, para ver y descargar el PDF. También al revés: elige un PDF y copia o descarga su Base64. Todo en el navegador, sin llamar a la API. Las descargas se llaman `documento-DD_MM_AA-HHMMSS`.
 
+### PDF a texto
+
+Elige un PDF y obtén su contenido en **Markdown**, **Texto** y **JSON** (pestañas, «Copiar» y descarga `.md`/`.txt`/`.json`). La extracción la hace la API (`POST /api/documents/extract`), igual que en «Rellenar»; el PDF no se guarda. Límite: 4 MB (la petición a Lambda admite 6 MB y el Base64 añade un 33 %).
+
 ## Carpeta local
 
-Barra **Carpeta local**, encima de la plantilla: elegir, cambiar u olvidar una carpeta, abrir sus `.html`
-(sin subcarpetas), editarlos, guardarlos en el mismo archivo, rellenarlos y generar el PDF.
+Con el destino **En una carpeta de mi equipo** aparece una tarjeta de carpeta, encima de la plantilla: elegir una
+carpeta (**Elegir carpeta**), abrir sus `.html` (**Archivos de la carpeta**, sin subcarpetas), editarlos, guardarlos en el
+mismo archivo, rellenarlos y generar el PDF. **Cambiar carpeta…** y **Olvidar carpeta** están en el menú **⋯ Más**.
 
 - Usa la **File System Access API** (`showDirectoryPicker`): **Chrome y Edge**. En Firefox y Safari se avisa y
   el resto de la app funciona igual. El navegador no da la ruta de la carpeta, solo su nombre.
 - La carpeta se recuerda (IndexedDB); tras reabrir, el navegador puede pedir **Permitir acceso** con un clic.
-- El selector de la barra elige **dónde guardar**: **Base de datos** o **Carpeta local**. Un documento nuevo
-  recuerda lo último elegido; uno abierto empieza en su origen.
-- Cambiar el destino lleva el documento al otro sitio: **Subir** crea una plantilla **nueva** en la base (el
-  archivo no cambia); **Guardar en carpeta** crea un archivo y pasas a trabajar con él. No se pisa otro archivo,
+- «Se guarda en:» elige **dónde guardar**: **En la aplicación** (la base) o **En una carpeta de mi equipo**. Un
+  documento nuevo recuerda lo último elegido; uno abierto empieza en su origen.
+- Cambiar el destino lleva el documento al otro sitio: **Guardar también en la aplicación** crea una plantilla **nueva**
+  en la base (el archivo no cambia); **Guardar copia en la carpeta** crea un archivo y pasas a trabajar con él. No se pisa otro archivo,
   ni uno que haya cambiado en disco (el `.html` o su `.plantilla.json`), sin confirmar.
   Si conservas el `.plantilla.json`, se guarda solo el `.html` y tu nombre y obligatorias siguen «sin guardar».
-- Con un archivo abierto, **Guardar** escribe siempre en su carpeta, aunque después elijas otra con **Cambiar
-  carpeta**; **Guardar como en «carpeta»…** va a la elegida ahora.
-- `contrato.html` = el HTML del editor, byte a byte. Nombre, sección y variables (etiqueta, obligatoria) van
+- Con un archivo abierto, **Guardar cambios** escribe siempre en su carpeta, aunque después elijas otra con **⋯ Más >
+  Cambiar carpeta…**; **⋯ Más > Guardar como archivo nuevo…** va a la elegida ahora.
+- `contrato.html` = el HTML del editor, byte a byte. Nombre, categoría y variables (etiqueta, obligatoria) van
   aparte en `contrato.plantilla.json`; sin él, el `.html` se abre igual (todo obligatorio).
 - Solo archivos UTF-8. Editar en la vista **Diseño** reescribe el HTML igual que con una plantilla de la base
   (p. ej. saltos de línea CRLF → LF).
 - El archivo se muestra como el HTML importado: `iframe` sin scripts. No se modifica al abrirlo; el saneado de
-  la API se aplica al subirlo.
+  la API se aplica al guardarlo en la aplicación.
 - **Rellenar formulario** funciona con el archivo **tal como está guardado**, sin subirlo a la base: el
   borrador viaja a `/api/documents/*`, que lo sanea y valida como al crear y no lo guarda. La pestaña
   «Postman» no aparece (su petición necesita el `id` de una plantilla guardada). Si el archivo usa una clave no
   válida (`{{cliente.nombre}}`, `{{ñ}}`) o más de 200 variables, la pestaña dice cuál sin llamar a la API.
 
-## Secciones de plantillas
+## Categorías de plantillas
 
-Cada plantilla puede ir en una sección con niveles: `poliza > renovacion > cliente 1`. Se escribe en el campo
-**Sección** (junto al nombre) y se guarda con la plantilla; **Abrir plantilla** las muestra como árbol.
+Cada plantilla puede ir en una categoría con niveles: `poliza > renovacion > cliente 1`. Se escribe en el campo
+**Categoría (opcional)** (segunda línea de la barra) y se guarda con la plantilla; **Mis plantillas** las muestra como árbol.
+(En la API el campo sigue llamándose `folder`.)
 
-- La API recibe y devuelve `folder` (`"poliza/renovacion/cliente 1"`; también acepta `>`; `""` = sin sección).
-  Como `PUT` reemplaza todo, omitir `folder` la saca de su sección.
+- La API recibe y devuelve `folder` (`"poliza/renovacion/cliente 1"`; también acepta `>`; `""` = sin categoría).
+  Como `PUT` reemplaza todo, omitir `folder` la saca de su categoría.
 - No hay tabla de carpetas: el árbol se **deriva** de las plantillas (`web/src/feature/templates/folders.ts`),
-  así que una sección existe mientras tenga alguna plantilla.
+  así que una categoría existe mientras tenga alguna plantilla.
 - Migración: `api/drizzle/0001_folder.sql` (la aplica el servicio `migrate`).
 
 ## El editor de plantillas (y por qué no TipTap)
@@ -455,6 +466,7 @@ creador-plantillas-app/
 │   │   ├── lib/                lógica sin HTTP:
 │   │   │   ├── auth.ts         verificar el token de Cognito y filtrar por dueño
 │   │   │   ├── template.ts     saneado + detectar comodines
+│   │   │   ├── imageData.ts    validación de imágenes data: (MIME, magic bytes, SVG, tope)
 │   │   │   ├── render.ts       rellenar con Handlebars
 │   │   │   ├── pdf.ts          Playwright: navegador reutilizado, timeout, límite de 3, cancelable
 │   │   │   ├── extract.ts      LiteParse: contenido del PDF en un proceso aparte, de uno en uno
@@ -480,9 +492,10 @@ creador-plantillas-app/
             ├── pdfs/           «Mis PDF»: guardar en S3, listar, ver/descargar y borrar
             ├── html-template/  editor: Diseño · Código · Vista previa, variables, importar
             ├── local/          plantillas en una carpeta del equipo (File System Access API)
-            ├── utilities/      pestaña «Utilidades»: subpestañas compare/ y base64/
+            ├── utilities/      pestaña «Utilidades»: subpestañas compare/, base64/ y pdf-extract/
             ├── compare/        «Comparar PDF»: dos PDF locales, diff de texto + visual (sin subir nada)
             ├── base64/         «Base64 ⇄ PDF»: convierte en el navegador
+            ├── pdf-extract/    «PDF a texto»: la API extrae Markdown, texto y JSON de un PDF
             ├── fill/           formulario dinámico, listas, vista previa en vivo, visor del PDF y su contenido
             ├── template/       tipos compartidos
             └── health/         indicador de conexión con la API
@@ -496,7 +509,7 @@ creador-plantillas-app/
 ```bash
 # API + Postgres (Docker)
 cp api/.env.example api/.env     # sin login: descomenta AUTH_DISABLED=1 (ver «Inicio de sesión»)
-docker compose up --build        # http://localhost:3000/api/health
+docker compose up --build        # http://localhost:3000/api/health (incluye S3Mock en 127.0.0.1:9090)
 
 # Front
 cd web
@@ -510,7 +523,7 @@ y en `web/.env.local`: `VITE_API_URL=http://localhost:3010`.
 ### Desarrollo local (sin contenedor de API)
 
 ```bash
-DB_PORT=55432 docker compose up -d db
+DB_PORT=55432 docker compose up -d db s3   # api/.env: HTML_* de .env.example
 cd api && npx drizzle-kit migrate && npm run dev -- -p 3010   # api/.env -> DATABASE_URL :55432
 cd web && npm run dev -- --port 5173 --strictPort
 cd web && npm run gen:api        # regenera src/api/schema.d.ts desde /api/openapi.json
@@ -521,7 +534,7 @@ cd web && npm run gen:api        # regenera src/api/schema.d.ts desde /api/opena
 | Método | Ruta | Descripción |
 |---|---|---|
 | GET | `/api/health` | Estado: `{ status, db, chromium }`; **503** si la BD no responde |
-| GET | `/api/templates` | Listar plantillas (sin `html`) |
+| GET | `/api/templates` | Listar plantillas (sin `html`; no lee S3) |
 | POST | `/api/templates` | Crear `{ name, html, variables }` |
 | GET | `/api/templates/:id` | Obtener una plantilla |
 | PUT | `/api/templates/:id` | Reemplazar `{ name, html, variables }` |
@@ -530,18 +543,29 @@ cd web && npm run gen:api        # regenera src/api/schema.d.ts desde /api/opena
 | POST | `/api/templates/:id/pdf` | Generar PDF `{ data, formats? }` → `{ filename, pdfBase64, extracted?, extractionError? }` |
 | POST | `/api/documents/render` | Vista previa de un borrador sin guardarlo `{ name, html, variables, data }` → `{ html }` |
 | POST | `/api/documents/pdf` | PDF de un borrador sin guardarlo `{ name, html, variables, data, formats? }` |
+| POST | `/api/documents/extract` | Contenido de un PDF `{ pdfBase64 }` (máx. 4 MB ya decodificado; 413 `pdf_grande`) → `{ extracted?, extractionError? }` (Markdown, texto y JSON) |
 | GET | `/api/openapi.json` | Especificación OpenAPI (contrato) |
 | GET | `/api/docs` | **Swagger UI**: leer y probar la API en el navegador |
 
 - Comodín = expresión Handlebars en el HTML: `{{cliente-nombre}}`, `{{#if x}}`, `{{#each coberturas}}`, `{{#ifEquals medio-pago 1}}`.
 - Variable: `{ key, label, required }` (`required` por defecto `true`). Errores: `{ detail }` (422 si la plantilla
-  es inválida o falta un dato obligatorio, 504 si el PDF tarda demasiado, 499 si el cliente cancela).
+  es inválida o falta un dato obligatorio, 409 si ya tienes 200 plantillas, 413 si el PDF generado es demasiado
+  grande, 504 si el PDF tarda demasiado, 499 si el cliente cancela).
+- **422 `variable_no_permitida`:** una variable (`{{__proto__}}`, `{{constructor}}`, `{{prototype}}`, también como parte de
+  una ruta) se rechaza al **guardar** (también un borrador en `/api/documents/*`, que analiza igual): «Nombre de variable no permitido».
+  Al leer plantillas antiguas que ya las tuvieran, simplemente se ignoran.
+- **413 `imagen_grande`:** al guardar (`POST`/`PUT`; también en la vista previa y el PDF de un borrador) una plantilla con una imagen `data:` **auténtica** de más de 1,5 MB, la
+  API responde 413 «Una imagen pesa más de 1,5 MB…» en vez de quitarla en silencio. Las imágenes inválidas (el contenido no
+  es el MIME declarado) o los SVG con scripts, `on*`, URLs externas, `<!ENTITY`… se siguen quitando al sanear.
 - **Autenticación:** `/api/templates*` y `/api/documents*` piden `Authorization: Bearer <access token>`
   (**401**; **503** sin configurar). Ver [Inicio de sesión](#inicio-de-sesión-cognito).
 - **Quién puede escribir o pedir trabajo** (`POST`/`PUT`/`DELETE`): **403** si llega un `Origin` que no está en
   `CORS_ORIGINS` ni es el de la propia API; **415** si el cuerpo no es `application/json` (usa
   `-H "Content-Type: application/json"` con curl). Sin `Origin` (curl, Postman) funciona igual.
 - Límites: cuerpo de hasta 10 MB (**413**); `/api/documents/render` atiende 3 a la vez y encola 20 (**429**).
+- Topes: **200 plantillas por usuario** (`POST /api/templates` -> **409** `limite_plantillas`; sin login no aplica) y
+  PDF generado de **15 MB** y **200 páginas** como máximo (**413** `pdf_grande` / `pdf_paginas`, en `/pdf` de plantillas y
+  de borradores). Las páginas se cuentan con los objetos `/Type /Page` del PDF de Chromium.
 - Cada plantilla trae `dataMapping`: el molde de datos para rellenarla, calculado del HTML:
 
 ```json
@@ -660,6 +684,19 @@ npx newman run postman/templates-api.postman_collection.json --env-var baseUrl=h
 3. El HTML rellenado se **vuelve a sanear**.
 4. **Chromium** imprime **sin JavaScript y sin red**.
 
+### Imágenes `data:` (anti «PHP disfrazado de JPG»)
+
+Las imágenes no se guardan como fichero: viajan como `data:` URI dentro del HTML. El saneado
+(`api/src/lib/imageData.ts`, integrado en `template.ts`) valida cada `data:` de `src`, `srcset`, `poster`,
+`href`, `xlink:href` y de los `url(...)` de `style` y `<style>`:
+
+- MIME permitido: png, jpeg/jpg, gif, webp, svg+xml (cualquier otro `data:` se quita).
+- **Magic bytes** reales del formato declarado (un `image/jpeg` con `<?php ...` se descarta).
+- SVG solo si es inerte: sin `<script>`, `on*=`, `foreignObject`, `javascript:`, entidades ni referencias externas.
+- Tope de 1,5 MB por imagen decodificada.
+
+Lo inválido se **elimina** (el atributo, o solo ese `url()`); la petición no se rechaza. Las URLs http(s) no se tocan.
+
 ## Logs
 
 Logger propio (`api/src/lib/logger.ts`), sin dependencias; el resto del código solo usa `log.*`, así que
@@ -708,6 +745,51 @@ npm run dev -- -p 3010                           # dev: salen en esa terminal
 
 En el navegador (DevTools → Console) el front registra `api.apiFetch`: petición fallida, cancelada o API no
 disponible, con el mismo formato.
+
+## HTML de las plantillas (S3)
+
+**Decisión:** el HTML de las plantillas sale de Postgres y va a un bucket S3 propio de la API. La BD conserva solo
+metadatos (`name`, `folder`, `variables`, fechas, dueño) más `html_key` (`templates/{uuid}.html`, uuid nuevo en cada
+guardado) y `data_mapping` (calculado al guardar, para que el listado no lea S3). Migración `0003_html_s3`: `html` pasa
+a ser nullable (legado), se añaden `html_key` y `data_mapping`. El contrato público no cambia.
+
+El HTML de las plantillas se guarda en un bucket S3 propio de la API (variable `HTML_BUCKET`, salida `HtmlBucketName`),
+privado, cifrado, solo HTTPS y sin versionado. Se conserva (RETAIN) al borrar el stack. La Lambda solo puede
+GetObject/PutObject/DeleteObject sobre `templates/*` (sin ListBucket, por lo que una clave inexistente da 403, no 404).
+El bucket solo existe con `DEPLOY_API=1`.
+
+- **Escritura (POST/PUT):** sanear y analizar → subir a S3 con clave nueva → insertar/actualizar la fila. Si la BD falla,
+  se borra el objeto nuevo; tras un PUT se borra el viejo; tras un DELETE, el objeto (siempre «best effort», se registra
+  el fallo sin HTML). Un fallo de borrado deja un objeto huérfano, nunca una fila sin contenido.
+- **Lectura:** detalle, vista previa y PDF usan `loadHtml(row)` (`html_key` → S3; si no, la fila legada con `html`).
+  Una clave que no existe (S3 responde 403 o NoSuchKey) da 500 «El contenido de la plantilla no está disponible».
+- **Falla cerrado:** sin `HTML_BUCKET`, crear/editar responde **503** «Almacenamiento no configurado» (no hay respaldo en
+  la BD). Las filas legadas se siguen leyendo.
+- **Variables** (`api/.env.example`): `HTML_BUCKET`; solo en local `HTML_S3_ENDPOINT`, `HTML_S3_ACCESS_KEY`,
+  `HTML_S3_SECRET_KEY`. **Región del cliente S3:** `HTML_S3_REGION`, si no `AWS_REGION` (la del stack en Lambda) y, si
+  tampoco, `us-east-1`. En Lambda, sin claves: credenciales del rol.
+- **Nombre estable del bucket (despliegue, `amplify/api/resource.ts`):** las `html_key` de la BD apuntan al bucket por
+  nombre. Si el stack se recrea y el bucket se autogenera, nace otro y las plantillas quedan huérfanas. Fija
+  `HTML_BUCKET_NAME` (único en todo S3, p. ej. `creador-plantillas-html-<cuenta>-<región>`) al desplegar; si el bucket
+  **ya existe** (se conserva al borrar el stack, o es el autogenerado actual: míralo en la salida `HtmlBucketName`), añade
+  `HTML_BUCKET_EXISTING=1` para importarlo en vez de crearlo. `HTML_BUCKET_EXISTING=1` sin nombre falla. Sin
+  `HTML_BUCKET_NAME` se autogenera (solo para sandboxes desechables).
+- **S3Mock local:** `docker compose up` levanta `s3` (`adobe/s3mock`, **fijada por digest** `sha256:…` en `docker-compose.yml` para que una `latest` nueva no rompa el arranque; API en `127.0.0.1:9090`, sin consola web, claves `dev`,
+  **solo desarrollo**) que crea el bucket `plantillas-html`. Datos en el volumen `s3data`. Puerto: `S3_PORT`.
+- **Migrar plantillas existentes** (idempotente; solo filas con `html` y sin `html_key`; deja `html` en NULL):
+
+  ```bash
+  cd api
+  DATABASE_URL=... HTML_BUCKET=... npm run migrate:html -- --dry-run   # solo lista, no escribe
+  DATABASE_URL=... HTML_BUCKET=... npm run migrate:html                # migra (añade HTML_S3_* en local: endpoint `http://localhost:9090`, claves `dev`)
+  ```
+
+  **Orden al desplegar (con plantillas ya guardadas):** (1) haz una **copia de la BD** (Neon); (2) despliega la **API
+  nueva** (lee `html_key` y también filas legadas con `html`); (3) aplica la migración `0003` (`npx drizzle-kit migrate`;
+  el servicio `migrate` de Docker la aplica sola); (4) `npm run migrate:html -- --dry-run` y revisa la lista; (5) sin
+  `--dry-run`. `migrate:html` deja `html` en NULL: si lo ejecutas antes de desplegar la API nueva, la antigua vería plantillas vacías.
+- **Riesgo conocido:** BD y S3 no son transaccionales; los huérfanos son posibles y baratos. Si hiciera falta, un
+  barrido que compare `templates/*` con `html_key` los limpia.
 
 ## Tests de la API
 
@@ -875,7 +957,9 @@ erDiagram
   TEMPLATES {
     integer id PK
     varchar name "max 150"
-    text html "documento completo saneado"
+    text html "legado: HTML en la BD (null si esta en S3)"
+    text html_key "templates/uuid.html en S3, nullable"
+    jsonb data_mapping "molde de datos, nullable"
     jsonb variables "key, label, required"
     text owner "sub de Cognito, nullable, indexado"
     timestamptz created_at
