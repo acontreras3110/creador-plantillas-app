@@ -163,11 +163,75 @@ main :is(input, select, textarea, button, summary, a, pre):focus-visible {
   font-size: 1.3rem;
 }
 
+/* Estado / tema / salir: misma altura y forma de pastilla que las pestañas, separados de ellas. */
 .header-end {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   margin-left: auto;
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+}
+
+main .header-end button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 99px;
+}
+
+/* Menú de usuario: botón-pastilla en la cabecera y desplegable anclado a su borde derecho. */
+.user-menu {
+  position: relative;
+}
+
+main .header-end .user-menu-trigger[aria-expanded='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.user-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 190px;
+  max-width: calc(100vw - 24px); /* en móvil no se sale de la pantalla */
+  padding: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+main .header-end .user-menu-list button {
+  justify-content: flex-start;
+  width: 100%;
+  border-radius: var(--radius);
+  border-color: transparent;
+  background: transparent;
+  white-space: nowrap;
+}
+
+main .header-end .user-menu-list button:hover,
+main .header-end .user-menu-list button:focus-visible {
+  background: var(--accent-soft);
+}
+
+main .header-end .user-menu-list button[aria-current='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.user-menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border);
 }
 
 .api-ok {
@@ -182,7 +246,7 @@ main :is(input, select, textarea, button, summary, a, pre):focus-visible {
 /* ---------- Layout: panel | editor ---------- */
 .html-workspace {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: 48px minmax(0, 1fr); /* barra de iconos; la hoja gana el resto */
   gap: 16px;
   align-items: start;
 }
@@ -787,14 +851,164 @@ main .variable-required[aria-checked='true'] {
 /* ---------- Barra de plantilla (paso 4) ---------- */
 .template-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   margin-bottom: 8px;
   padding: 6px 10px;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+}
+
+.bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bar-row-sub {
+  gap: 6px 16px;
+}
+
+.field-label {
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Control segmentado «Se guarda en:». Los radios nativos quedan ocultos pero enfocables. */
+.save-destination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.segmented label {
+  position: relative;
+  cursor: pointer;
+}
+
+.segmented label.disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.segmented input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: inherit;
+}
+
+.segmented span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  font-size: 0.9rem;
+}
+
+.segmented label + label span {
+  border-left: 1px solid var(--border);
+}
+
+.segmented input:checked + span {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.category-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Aviso corto junto al segmentado: en la misma línea (en <700px envuelve solo). */
+.help-inline {
+  font-size: 0.8rem;
+}
+
+/* Ayuda «?» (popover no modal) y menú «⋯ Más». */
+.help-popover,
+.more-menu {
+  position: relative;
+}
+
+.help-trigger {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.help-popover-body,
+.more-menu-list {
+  position: absolute;
+  z-index: 25; /* sobre la hoja, bajo .insert-list (30) y .user-menu-list (50) */
+  top: calc(100% + 6px);
+  left: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.help-popover-body {
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px;
+  font-size: 0.88rem;
+}
+
+.help-popover-body p {
+  margin: 0 0 8px;
+}
+
+.help-popover-body p:last-child {
+  margin-bottom: 0;
+}
+
+.more-menu-list {
+  right: 0;
+  left: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 220px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+}
+
+.more-menu-list button {
+  justify-content: flex-start;
+  width: 100%;
+  border-color: transparent;
+  background: transparent;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.more-menu-list button:hover:not(:disabled),
+.more-menu-list button:focus-visible {
+  background: var(--accent-soft);
 }
 
 .template-name {
@@ -868,7 +1082,11 @@ main .variable-required[aria-checked='true'] {
 }
 
 main .page-tabs button {
-  padding: 6px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
   border-radius: 99px;
 }
 
@@ -886,10 +1104,11 @@ main .page-tabs button[aria-pressed='true'] {
 
 .fill-layout {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  /* Formulario (2fr, mínimo 340px) | resultado (3fr, ~60 %): la vista previa es lo grande. */
+  grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr);
   gap: 16px;
   align-items: start;
-  max-width: 1280px;
+  max-width: 1800px; /* antes 1280px: dejaba la vista previa en ~500px */
   margin: 0 auto;
 }
 
@@ -957,6 +1176,30 @@ main .page-tabs button[aria-pressed='true'] {
   margin: 14px 0; /* la barra de arriba no puede tocar el primer rótulo */
 }
 
+/* Herramientas de rellenado (datos de prueba, JSON): fila ordenada, separada del formulario. */
+.form-tools {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.form-tools > button,
+.form-tools > :is(div, span) > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Acción principal destacada; Cancelar / Limpiar quedan a su lado, más discretos. */
+main .form-submit button {
+  min-height: 36px;
+  padding-inline: 16px;
+}
+
+main .form-submit button.primary {
+  padding-inline: 24px;
+  box-shadow: 0 1px 3px #0003;
+}
+
 .fill-result {
   position: sticky;
   top: 8px;
@@ -975,12 +1218,35 @@ main .page-tabs button[aria-pressed='true'] {
 .pdf-viewer {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+
+/* Descargar (+ Guardar) en UNA fila de herramientas sobre el visor. */
+.pdf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.pdf-toolbar .download {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+
+.pdf-filename {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 28ch;
 }
 
 .pdf-viewer iframe {
   width: 100%;
   height: calc(100vh - 150px);
+  min-height: 420px;
   box-sizing: border-box;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -988,24 +1254,36 @@ main .page-tabs button[aria-pressed='true'] {
 }
 
 /* ---------- Columna derecha: vista previa en vivo | PDF (paso 7) ---------- */
-/* Seis pestañas en rejilla pareja: 3 + 3, o una fila si la columna da para ello. */
+/* Pestañas de resultado: UNA fila, mismo alto y forma de pastilla que las de página.
+   Si no caben (columna estrecha) la fila se desliza en horizontal, sin partirse en dos. */
 .fill-result {
   container-type: inline-size;
 }
 
 .result-tabs.view-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex-wrap: nowrap;
+  gap: 6px;
   margin-bottom: 8px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 main .result-tabs button {
-  padding-inline: 4px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 99px;
 }
 
-@container (min-width: 600px) {
-  .result-tabs.view-tabs {
-    grid-template-columns: repeat(6, minmax(max-content, 1fr));
+/* Columna estrecha: solo icono + rótulo corto, sin ocupar de más. */
+@container (max-width: 520px) {
+  main .result-tabs button {
+    padding-inline: 9px;
+    font-size: 0.82rem;
   }
 }
 
@@ -1065,7 +1343,8 @@ main .result-tabs button {
 
 /* La hoja carta puede ser más ancha que la columna: el scroll queda dentro de la mesa. */
 .live-preview .preview-desk {
-  height: calc(100vh - 190px);
+  height: calc(100vh - 150px);
+  min-height: 420px;
   padding: 8px;
 }
 
@@ -1074,7 +1353,7 @@ main .result-tabs button {
 .template-picker > summary { list-style: none; cursor: pointer; padding: 6px 12px; border: 1px solid var(--border);
   border-radius: var(--radius); min-width: 200px; max-width: 280px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .template-picker > summary::after { content: ' ▾'; color: var(--muted); }
-.template-tree { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; width: max-content; min-width: 260px;
+.template-tree { position: absolute; z-index: 30; /* ✅ sobre el carril de iconos (25); ❌ con 20 quedaba debajo */ top: calc(100% + 4px); left: 0; width: max-content; min-width: 260px;
   max-width: min(420px, calc(100vw - 72px)); max-height: 60vh; overflow: auto; padding: 8px; background: var(--bg);
   border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px #0003; }
 .template-tree ul { list-style: none; margin: 4px 0 0; padding: 0; }
@@ -1084,13 +1363,12 @@ main .result-tabs button {
 .template-tree button[aria-current='true'] { background: var(--accent-soft); color: var(--accent); }
 .template-folder { width: 200px; }
 
-/* ---------- Carpeta local y origen del documento ---------- */
-.local-bar {
+/* ---------- Tarjeta «Carpeta» (destino: carpeta de mi equipo) ---------- */
+.local-card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 8px 12px;
   padding: 8px 12px;
   border: 1px dashed var(--border);
   border-radius: var(--radius-card);
@@ -1098,40 +1376,20 @@ main .result-tabs button {
   overflow-wrap: anywhere;
 }
 
-.local-hint,
-/* Parte plegable de la barra del documento. ❌ display a secas anularía el atributo hidden. */
-.bar-extra:not([hidden]) {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
-
-.bar-extra .local-bar {
-  flex: 1 1 100%;
-  margin-bottom: 0;
-}
-
-.origin {
-  flex: 1 1 100%;
+.local-card p {
   margin: 0;
 }
 
-.local-hint {
+.local-access {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.local-note {
+  flex: 1 1 100%;
   font-size: 0.8rem;
-}
-
-.origin {
-  font-size: 0.85rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.origin.local {
-  color: var(--accent);
 }
 
 /* ---------- Pestaña «Utilidades» y sus subpestañas ---------- */
@@ -1156,6 +1414,110 @@ main .result-tabs button {
 
 .base64-page .pdf-viewer iframe {
   height: 75vh;
+}
+
+/* ---------- Barra de iconos (>900px): cada herramienta abre un panel flotante sobre la hoja ---------- */
+.variable-panel.is-rail {
+  z-index: 25; /* sobre la hoja (.editor-area), bajo .insert-list (30) y .user-menu-list (50) */
+  overflow: visible; /* los paneles salen por la derecha: no se pueden recortar */
+  max-height: none;
+  gap: 0;
+}
+
+.panel-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.rail-item {
+  display: contents;
+}
+
+.panel-rail .rail-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 1.1rem;
+  border-radius: var(--radius);
+  border-color: transparent;
+  background: transparent;
+}
+
+.panel-rail .rail-button:hover,
+.panel-rail .rail-button:focus-visible {
+  background: var(--accent-soft);
+}
+
+.panel-rail .rail-button[aria-expanded='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.rail-sep {
+  width: 24px;
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border);
+}
+
+/* Los grupos solo agrupaban visualmente: en la barra los paneles cuelgan de la propia barra. */
+.is-rail .panel-group {
+  display: contents;
+}
+
+.is-rail .panel-group h2 {
+  display: none;
+}
+
+.is-rail .rail-pane {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  z-index: 40;
+  box-sizing: border-box;
+  width: 320px;
+  max-width: calc(100vw - 80px);
+  max-height: var(--pane-max, calc(100vh - 16px)); /* alto que queda bajo el icono (lo fija el panel con JS) */
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.is-rail .rail-pane[hidden] {
+  display: none;
+}
+
+/* La tarjeta ya no se pliega: el título queda como cabecera y el borde lo pone el panel. */
+.is-rail .rail-pane .panel-card {
+  border: 0;
+  border-radius: 0;
+  padding: 0 14px 14px;
+}
+
+.is-rail .rail-pane .panel-card summary {
+  pointer-events: none;
+  list-style: none;
+}
+
+.is-rail .rail-pane .panel-card summary::-webkit-details-marker {
+  display: none;
+}
+
+/* La lista cede altura: el buscador y «Nueva variable» (≈290px) siguen visibles. */
+.is-rail .rail-pane .variable-list {
+  max-height: max(120px, calc(var(--pane-max, 100vh) - 290px));
 }
 
 /* ---------- Pantallas estrechas (al final: ganan a las reglas base) ---------- */
@@ -1242,6 +1604,11 @@ main .result-tabs button {
     gap: 8px;
   }
 
+  .header-end {
+    padding-left: 0;
+    border-left: 0;
+  }
+
   .app-header .page-tabs {
     order: 1;
     flex: 1 1 100%;
@@ -1274,19 +1641,34 @@ main .result-tabs button {
     font-size: 0.8rem;
   }
 
-  /* Barra de plantilla: un campo por fila. */
-  .template-picker,
+  /* Barra de plantilla: nombre y botón principal a ancho completo; el segmentado puede envolver. */
+  .bar-row > .template-picker,
   .template-folder,
-  .template-name {
+  .template-name,
+  .category-field {
     width: 100%;
     flex: 1 1 100%;
+  }
+
+  .category-field .template-folder {
+    flex: 1;
+    min-width: 0;
   }
 
   .template-picker > summary {
     max-width: none;
   }
 
-  .template-bar .primary {
-    margin-left: auto;
+  .template-bar .bar-row > .primary {
+    flex: 1 1 auto;
+  }
+
+  .help-popover-body {
+    position: fixed;
+    inset-inline: 16px;
+    top: auto;
+    bottom: 16px;
+    width: auto;
+    max-width: none;
   }
 }

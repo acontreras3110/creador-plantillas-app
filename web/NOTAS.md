@@ -888,3 +888,165 @@ predice qué queda. En Network mira la cabecera `Authorization` y el preflight `
 
 🔍 Pruébalo: genera, guarda, vuelve a generar (¿qué dice el botón?). Borra en «Mis PDF» y vuelve a «Rellenar».
 En Network mira las peticiones a `cognito-identity` y a S3, y abre la URL firmada pasados 5 minutos.
+
+## Pantalla «Rellenar»: más espacio y barras ordenadas
+
+- **Proporción:** `.fill-layout` pasa de `3fr | 2fr` (máx. 1280px) a `minmax(340px,2fr) | minmax(0,3fr)` (máx. 1800px):
+  el resultado ocupa ~60 % y la vista previa deja de verse a 0.5. ≤900px sigue apilado.
+- **Zoom:** `useSheetZoom` acepta `'fit'` como valor por defecto; la vista previa arranca en «Ajustar al ancho».
+  El zoom ELEGIDO sigue mandando (derivado, sin `useEffect`).
+- **Alto:** mesa y iframe PDF usan `100vh - 150px` (antes 190/150 con huecos).
+- **Pestañas de resultado:** UNA fila (`nowrap` + scroll horizontal), con icono, misma pastilla de 34px que `.page-tabs`.
+  ❌ Rejilla 3+3 que dependía de un container query.
+- **Cabecera:** `.header-end` separado por una línea; sus botones comparten altura/forma con las pestañas.
+- **Formulario:** herramientas (datos de prueba, JSON) en una fila con separador; «Generar PDF» primaria destacada.
+- **Visor PDF:** `.pdf-toolbar` junto al enlace Descargar y Guardar, en una fila sobre el iframe.
+
+## «PDF a texto» en Utilidades (`feature/pdf-extract/`)
+
+- **Extracción en la API, no en el navegador:** misma lógica que «Rellenar» (`extractPdf`: un parseo, tres formatos),
+  así el resultado es idéntico. Endpoint nuevo `POST /api/documents/extract { pdfBase64 } -> { extracted?, extractionError? }`.
+  ❌ pdf.js en el front: sería otra extracción con otro resultado. Coste: el PDF viaja a la API (no se guarda).
+- **Base64 en JSON** como el resto de la API. Topes: 4 MB de PDF (AWS Lambda admite 6 MB de petición y Base64 pesa 4/3), cabecera
+  `%PDF-` y Base64 válido -> 400/413 claros. Un fallo de extracción NO rechaza: va en `extractionError`.
+- **Es una acción, no una lectura:** `useMutation` lanzada al elegir el archivo (evento). ❌ `useEffect` sobre `file`.
+  Cancelación manual con un `AbortController` por petición en un `useRef`; «cancelado» se deriva de
+  `mutation.variables.signal.aborted` (sin otro `useState`).
+- **Se reutiliza** `FilePicker`, `ExtractedContent` (pinta como texto en `<pre>`, nunca HTML), `EXTRACT_FORMATS` y
+  `CopyButton`. Las tres pestañas quedan montadas y la inactiva con `hidden`.
+- **Validación en el cliente antes de enviar:** tamaño y cabecera `%PDF-` (el nombre `.pdf` no basta).
+- Estados: sin archivo, extrayendo (con «Cancelar»), error (validación o API), PDF sin texto (`''`) y
+  `extractionError`. CSS propio en `pdfExtract.css`.
+
+🔍 Pruébalo: elige un PDF escaneado (sin texto) y uno de texto; mira en Network el cuerpo `{ pdfBase64 }` y cancela
+a mitad con un PDF grande: la petición queda en «cancelled».
+
+## Validación de imágenes e importaciones en el front (`html-template/imageSniff.ts`)
+
+- **Qué se valida:** antes de incrustar una imagen se leen sus primeros bytes (`sniffImage`: PNG, JPEG, GIF, WebP;
+  SVG por texto `<svg`). Si no coincide con ninguno, se rechaza. El `data:` usa el MIME **detectado**, no el declarado.
+  Los SVG pasan además por `isSafeSvg` (sin `<script>`, `on*=`, `<foreignObject>`, `javascript:`, entidades ni
+  referencias externas). Las imágenes de un DOCX pasan por el mismo camino (no se fía su `contentType`).
+- **Por qué `file.type` no basta:** el navegador lo deduce de la extensión; un `shell.php` renombrado a `foto.jpg`
+  llega como `image/jpeg`. ❌ `if (file.type.startsWith('image/'))` -> ✅ mirar el contenido.
+- **Importar:** tope de 25 MB y cabecera (`PK\x03\x04` para DOCX, `%PDF-` para PDF); el HTML solo admite
+  `.html/.htm/.xhtml` y sin bytes NUL. El HTML NO se sanea en el cliente.
+- **Topes de tamaño:** una imagen de entrada no puede pasar de 10 MB (`MAX_INPUT_IMAGE_BYTES`; se mira `file.size`
+  ANTES de leer el archivo). El error se ve en `ImageButton`; en un DOCX esa imagen cuenta como omitida y sale en el
+  aviso. Al guardar en «Mis PDF» el tope es 25 MB (`MAX_SAVED_PDF_BYTES`), estimado como `base64.length * 3 / 4`
+  sin crear el Blob; `PdfTooLargeError` lleva el motivo y `SavePdfButton` lo muestra (`logged()` solo registra el `name`).
+- **La defensa definitiva es la API:** el front es ayuda de usabilidad; cualquiera puede saltárselo con `curl`.
+  La API vuelve a validar y sanea.
+
+## Menú de usuario en la cabecera (`feature/auth/UserMenu.tsx`)
+
+- **Qué cambió:** «Mis PDF» ya no es una pestaña de `.page-tabs` (no cuadraba con Editar/Rellenar/Utilidades, que son
+  *modos* de la página). Ahora hay un botón de cuenta (icono + flecha) en `.header-end` con un desplegable:
+  «Mis PDF» (solo si `storageEnabled`), tema Claro/Oscuro y «Cerrar sesión» (solo si `authEnabled`). `ApiStatus`
+  sigue fuera del menú. El valor `'pdfs'` de `tab` y el panel `MyPdfsPage` (siempre montado, con `hidden`) siguen igual.
+- **Cómo abre la pestaña:** ❌ subir `tab` a `App`. ✅ `headerEnd` pasó de nodo a **función** `(api) => ReactNode`;
+  `TemplateEditorPage` le da `{ openPdfs, pdfsActive }`. El estado sigue en un solo sitio y `App` no sabe de pestañas.
+  Con «Mis PDF» activo el ítem lleva `aria-current` y ninguna pestaña queda pulsada (a propósito).
+- **Accesibilidad (menu button, WAI-ARIA):** `aria-haspopup="menu"` + `aria-expanded`; `role="menu"`/`menuitem`;
+  Escape, clic fuera o elegir cierran; Escape y elegir devuelven el foco al botón; flechas/Inicio/Fin mueven el foco.
+  Los ítems tienen `tabIndex=-1` (se llega con flechas; al abrir se enfoca el primero).
+- **Sin duplicar:** reutiliza `SignOutButton` (nueva prop `menuItem`), `Icon` (iconos nuevos `user`, `logout`) y
+  `setTheme/useTheme`. El `useEffect` de «clic fuera» solo escucha mientras está abierto y se limpia solo.
+- **CSS:** pastilla de 34px/99px como las demás; desplegable `position:absolute; right:0` con `max-width: calc(100vw - 24px)`
+  para no salirse en móvil; colores con las variables del proyecto (vale para claro y oscuro).
+
+🔍 Pruébalo: abre el menú con el teclado (Enter, flechas, Escape) y mira cómo vuelve el foco; elige «Mis PDF» y
+comprueba `aria-current` en el ítem; en móvil (<500px) abre el menú y mira que no se corte.
+
+## Panel del editor como barra de iconos (`HtmlVariablePanel.tsx`)
+
+- **Qué cambió:** en pantalla >900px la columna lateral pasó de 300px a 48px: una barra con 7 iconos (Variables, Lista,
+  Imagen, Condición | Encabezado y pie, Márgenes, Marca de agua; separador entre «Insertar» y «Página»). Cada icono
+  abre un panel flotante de 320px (`position:absolute` sobre la hoja, con sombra/borde como `.user-menu-list`) y la
+  hoja no se mueve ni se estrecha: el diseño de la plantilla manda. A ≤900px todo sigue apilado como antes.
+- **Una sola instancia:** ❌ montar el contenido dos veces (uno para la barra, otro para móvil). ✅ Cada herramienta
+  es un `pane()` siempre montado; en la barra se oculta con `hidden`, en estrecha `hidden` es `false`. Así no se pierde lo
+  escrito en ListForm/ConditionForm/«Nueva variable»/búsqueda al cerrar el panel.
+- **Estado:** solo se guarda cuál está abierto (`active`, uno a la vez). Que haya barra o no es DERIVADO de la pantalla
+  con `useMediaQuery` (`lib/useMediaQuery.ts`, `useSyncExternalStore` como `useSheetZoom`).
+- **Cierre:** Escape (el foco vuelve al icono), clic fuera (`pointerdown` en `document`), volver a pulsar el icono, y clic
+  dentro del iframe de Diseño (el iframe no propaga eventos: se detecta por el `blur` de la ventana, ignorando el que
+  provoca insertar desde el propio panel). «Variables» se queda abierto para insertar varias seguidas; Lista, Imagen y
+  Condición se cierran tras insertar bien (`insertAndClose`).
+- **Los `<details>`** de cada tarjeta se dejan abiertos en la barra (efecto al activar la barra) y su título queda como
+  cabecera no clicable. La lógica de inserción (`handleInsert` en el workspace) no se tocó.
+- ARIA: botones con `aria-label`, `title`, `aria-expanded`, `aria-controls`; barra `role="toolbar"`.
+
+🔍 Pruébalo: abre Variables, inserta dos seguidas (el panel sigue abierto); escribe en «Nueva lista», cierra con Escape y
+reábrelo (lo escrito sigue); estrecha la ventana a <900px y mira que vuelve el panel apilado.
+
+## Extra · Barra de plantilla en lenguaje claro ✅
+Misma funcionalidad (handlers, destino db/local, permisos, conflictos, `DESTINATION_KEY`), otra presentación.
+- **Fila principal siempre visible** (ya no se pliega con «Abrir»; se borró la preferencia `document-bar-open`):
+  «Mis plantillas» · nombre · estado · botón primario · «⋯ Más» (`BarMoreMenu.tsx`, patrón de `UserMenu`).
+- **Segunda línea:** «Se guarda en:» (`SaveDestination.tsx`: `role="radiogroup"` con radios nativos, así las flechas y
+  el lector funcionan solos) + «?» (popover no modal: Escape / clic fuera) + «Categoría (opcional)».
+- **Un solo texto de ayuda** (`hint` en `TemplateBar`), derivado de los mismos casos de antes; sustituye al `title`,
+  `p.origin` y los hints de la sección de carpeta.
+- **Carpeta:** `LocalFolderBar` pasa a ser una tarjeta que solo se monta con destino «carpeta de mi equipo». Cada acción
+  aparece UNA vez: permiso/«Elegir carpeta» en la tarjeta (prop `access`), «Cambiar carpeta…» y «Olvidar carpeta» en «⋯ Más».
+- ❌ Controles duplicados y jerga. ✅ Estado en un sitio, acción en un sitio.
+- **De 3 a 2 filas (escritorio):** ❌ la frase de ayuda era un `<p class="bar-hint">` aparte (3.ª fila). ✅ El mismo `hint`
+  va al `title` del botón primario y a un `<span id="bar-hint" class="sr-only">` enlazado con `aria-describedby`.
+  El aviso de navegador sin carpetas pasa a «Carpetas: solo Chrome o Edge.» en la misma línea (el texto completo
+  sigue en el `title` de la opción desactivada). Se borró `.bar-hint` del CSS; en <700px sigue envolviendo.
+
+| Antes | Ahora |
+|---|---|
+| Abrir (plegable) | siempre visible; se elimina |
+| Abrir plantilla ▾ | Mis plantillas ▾ |
+| Dónde guardar: Base de datos / Carpeta local | Se guarda en: En la aplicación / En una carpeta de mi equipo |
+| Sección | Categoría (opcional) |
+| Crear / Guardar | Crear plantilla / Guardar cambios |
+| Subir | Guardar también en la aplicación |
+| Guardar en carpeta | Guardar copia en la carpeta |
+| Guardar como en «X»… | ⋯ Más > Guardar como archivo nuevo… |
+| Borrar | ⋯ Más > Borrar plantilla |
+| Cambiar carpeta / Olvidar | ⋯ Más > Cambiar carpeta… / Olvidar carpeta |
+| Abrir archivo | Archivos de la carpeta |
+| Permitir acceso / Elegir carpeta (2 sitios) | uno solo, en la tarjeta de carpeta |
+| Barra en 3 filas (fila de ayuda aparte) | 2 filas: ayuda en el `title` del botón + `sr-only` |
+
+🔍 Pruébalo: cambia entre las dos opciones de «Se guarda en:» con las flechas; abre «?» y cierra con Escape; abre «⋯ Más»
+con el teclado; estrecha a <700px (nombre y botón a ancho completo).
+
+## Correcciones de la revisión (carpeta local, menús, panel)
+- **«Olvidar carpeta» con un archivo abierto:** si no hay carpeta elegida (`localFolder.data` null) la tarjeta ofrece siempre
+  «Elegir carpeta» (antes `readyFolder` seguía true por el archivo y no salía nada) y ya no dice «Carpeta: X» de una carpeta
+  olvidada; la carpeta del archivo abierto se explica en la nota de debajo.
+- **Errores de carpeta:** `folderAction.error` sale en la tarjeta (prop `folderError`), no mezclado en el error de guardado
+  (que tapaba al otro); el botón de acceso se desactiva mientras `folderAction.isPending`.
+- **Importar Word/PDF:** `checkHeader(...)` ahora tiene `.catch` → «No se pudo leer el archivo.»
+- **PDF → 4 MB** (`PdfExtractPage`): Lambda admite 6 MB de petición y el Base64 añade 33 %.
+- **Menús que no se cerraban al hacer clic en la hoja:** el clic dentro del iframe no llega a `document`.
+  Nuevo hook `lib/useDismiss.ts` (clic fuera + `blur` de la ventana hacia un iframe); lo usan `BarMoreMenu`, `UserMenu`,
+  `SaveDestination` (popover «?») y `HtmlVariablePanel`. En el panel, tras insertar (foco ya en el iframe) el hook escucha
+  clic y Escape DENTRO del iframe, así que «Variables» se cierra igualmente.
+- **Panel en modo carril:** los `<summary>` no son enfocables (`tabindex="-1"`) y `open` se fuerza al cambiar de panel:
+  con Tab + Enter ya no se pliega una tarjeta que no se puede reabrir.
+
+## SVG: mismas reglas que la API (`imageSniff.ts`)
+- **Qué cambió:** ❌ `isSafeSvg` (lista propia, más laxa y más estricta a la vez que la API) -> ✅ `svgProblem(texto)`, un port de
+  `svgProblem` de `api/src/lib/imageData.ts`: devuelve el **motivo** (o `null` si el SVG es inerte). Lo que se acepta al elegir
+  el archivo ya no lo borra la API al guardar.
+- **Acepta:** `style="fill:url(&quot;#g&quot;)"` (se decodifican entidades numéricas y las nombradas `quot amp lt gt apos`, hasta
+  3 pasadas), `url(#id)`, `href="#id"` e `<image href="data:image/(png|jpeg|gif|webp);base64,…">` solo si los **magic bytes**
+  coinciden con el MIME declarado (nunca un `data:` de otro SVG: sin recursión).
+- **Rechaza:** `script/foreignObject/iframe/object/embed/applet/frame/frameset/meta/link/base`, `on*=`, `javascript:`,
+  `vbscript:`, `data:text/html`, `<!ENTITY`, `<?xml-stylesheet`, `@import`, DOCTYPE con `[`, href/src que no empiece por `#`,
+  `url(` que no empiece por `#`.
+- **Mensaje:** `images.ts` ya no dice siempre «scripts, eventos o enlaces externos»: `El SVG no se puede usar: <motivo>.`
+- **Si cambia la política de la API, hay que cambiarla aquí** (están duplicadas a propósito: el front no puede importar de `api/`).
+  Sin infraestructura de tests en `web/`; se probó a mano con `node` sobre casos (válidos: fill con `&quot;`, `<image>` PNG; rechazados:
+  script, `onload`, URL externa, `url(http…)`, xml-stylesheet, DOCTYPE con ENTITY, `data:text/html`, PNG falso, SVG anidado).
+- **Imagen > 1,5 MB (API 413 `imagen_grande`):** `apiFetch` ya convierte cualquier respuesta no-OK en `ApiError` con el `detail` de la
+  API, así que `save.error.message` (barra de plantilla, `role="alert"`) muestra «Una imagen pesa más de 1,5 MB…» (+ código de petición); no hace
+  falta código nuevo. Al insertar, `fileToDataUrl` ya reduce a ~500 KB (`MAX_DATA_URL`), así que una imagen subida con el botón nunca llega a 1,5 MB;
+  solo puede pasar pegando HTML con un `data:` enorme, y entonces responde la API. Por eso no se añadió un aviso en el front.
+
+🔍 Pruébalo: sube un SVG con `<rect style="fill:url(&quot;#g&quot;)"/>` y un `<linearGradient id="g">`; luego otro con `onload=` y lee el motivo.

@@ -23,7 +23,8 @@ import type { FormValues } from './formModel'
 import { useDebouncedValue } from './useDebouncedValue'
 import { Icon } from '../../lib/Icon'
 
-const ZOOM_OPTIONS = [0.5, 0.6, 0.75, 1]
+// Por defecto «Ajustar» (al ancho de la mesa); estos son los zooms fijos.
+const ZOOM_OPTIONS = [0.5, 0.6, 0.75, 1, 1.25]
 
 type LivePreviewProps = {
   control: Control<FormValues>
@@ -42,7 +43,7 @@ export function LivePreview({ control, source, visible }: LivePreviewProps) {
 
   const preview = useTemplatePreview(source, debounced, visible)
   const paper = PAGE_SIZES[readPageSize(preview.data?.html ?? '')]
-  const { zoom, setZoom, scale, deskRef } = useSheetZoom('fill', 0.5, paper.width)
+  const { zoom, setZoom, scale, deskRef } = useSheetZoom('fill', 'fit', paper.width)
 
   const srcDoc = useMemo(() => inertLinks(preview.data?.html ?? ''), [preview.data])
 
@@ -84,7 +85,7 @@ export function LivePreview({ control, source, visible }: LivePreviewProps) {
               title="Vista previa con tus datos"
               sandbox=""
               srcDoc={srcDoc}
-              style={{ height: `calc((100vh - 230px) / ${scale})` }}
+              style={{ height: `calc((100vh - 190px) / ${scale})` }}
             />
           </div>
         </div>

@@ -28,9 +28,13 @@ import { Icon } from '../../lib/Icon'
 
 const NEW_DRAFT: TemplateDraft = { name: '', folder: '', html: BLANK_TEMPLATE, variables: [] }
 
-// `headerEnd`: lo que va al final de la cabecera (estado de la API, tema). La cabecera se pinta
+// `headerEnd`: lo que va al final de la cabecera (estado de la API, menú de usuario). La cabecera se pinta
 // aquí porque las pestañas comparten su fila y su estado (`tab`) vive en este componente.
-export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
+// ❌ Subir `tab` a App solo para que el menú abra «Mis PDF» (App pasaría a saber de pestañas).
+// ✅ `headerEnd` es una función: este componente le entrega lo que necesita (abrir «Mis PDF» y si está activo).
+export type HeaderEndApi = { openPdfs: () => void; pdfsActive: boolean }
+
+export function TemplateEditorPage({ headerEnd }: { headerEnd: (api: HeaderEndApi) => ReactNode }) {
   // Origen del documento: la base (`id`), un archivo (`local`) o ninguno todavía (nueva).
   // ❌ Un id y aparte "el archivo abierto": podían quedar los dos y «Guardar» pisar la plantilla.
   // ✅ Se fijan juntos: un documento local SIEMPRE lleva id null (nunca hace PUT).
@@ -79,16 +83,11 @@ export function TemplateEditorPage({ headerEnd }: { headerEnd: ReactNode }) {
         >
           <Icon name="form" /> Rellenar<span className="tab-extra"> formulario</span>
         </button>
-        {storageEnabled && (
-          <button type="button" aria-pressed={tab === 'pdfs'} onClick={() => setTab('pdfs')}>
-            <Icon name="file" /> Mis PDF
-          </button>
-        )}
         <button type="button" aria-pressed={tab === 'utils'} onClick={() => setTab('utils')}>
           <Icon name="tools" /> Utilidades
         </button>
       </nav>
-      <div className="header-end">{headerEnd}</div>
+      <div className="header-end">{headerEnd({ openPdfs: () => setTab('pdfs'), pdfsActive: tab === 'pdfs' })}</div>
     </header>
   )
 

@@ -303,7 +303,7 @@ export function HtmlTemplateWorkspace({ templateId, local, initial, edits, onOpe
 
   function handleUpload() {
     designRef.current?.flush()
-    const warning = 'Los cambios sin guardar irán a la base de datos, pero el archivo local se quedará sin ellos. ¿Continuar?'
+    const warning = 'Los cambios sin guardar irán a la aplicación, pero el archivo local se quedará sin ellos. ¿Continuar?'
     if (isDirty && !window.confirm(warning)) return
     saveToDatabase()
   }
@@ -350,23 +350,40 @@ export function HtmlTemplateWorkspace({ templateId, local, initial, edits, onOpe
   return (
     <>
       <TemplateBar
-        localBar={
-          <LocalFolderBar current={local} onOpen={guardedOpenLocal} openError={openFile.error?.message ?? null} />
+        localCard={
+          <LocalFolderBar
+            current={local}
+            onOpen={guardedOpenLocal}
+            openError={openFile.error?.message ?? null}
+            folderError={folderAction.error?.message ?? null}
+            // Un ÚNICO botón: «Elegir carpeta» siempre que no haya una elegida (p. ej. tras «Olvidar» con un
+            // archivo abierto, aunque ese archivo siga con permiso); si no, dar acceso a la carpeta de «Guardar».
+            // ❌ `readyFolder` solo: con un archivo abierto seguía true y no quedaba forma de elegir carpeta.
+            access={
+              !localFolder.data && (readyFolder || !saveFolder)
+                ? { label: 'Elegir carpeta', onRequest: () => folderAction.mutate({ type: 'pick' }), disabled: folderAction.isPending }
+                : readyFolder || !saveFolder
+                  ? undefined
+                  : {
+                      label: 'Permitir acceso',
+                      onRequest: () => folderAction.mutate({ type: 'allow', handle: saveFolder.handle }),
+                      disabled: folderAction.isPending,
+                    }
+            }
+          />
         }
         templateId={templateId}
         localPath={local ? `${local.folder.handle.name}/${local.fileName}` : null}
         destination={destination}
         onDestinationChange={changeDestination}
-        folderName={saveFolder?.handle.name ?? null}
         folderSupported={supportsLocalFolders()}
-        onFolderRequest={
-          destination === 'local' && !readyFolder
-            ? () =>
-                folderAction.mutate(
-                  saveFolder ? { type: 'allow', handle: saveFolder.handle } : { type: 'pick' },
-                )
-            : undefined
+        onChangeFolder={
+          destination === 'local' && localFolder.data ? () => folderAction.mutate({ type: 'pick' }) : undefined
         }
+        onForgetFolder={
+          destination === 'local' && localFolder.data ? () => folderAction.mutate({ type: 'forget' }) : undefined
+        }
+        folderBusy={folderAction.isPending}
         onSaveAsFile={
           local && destination === 'local' && localFolder.data?.permission === 'granted' ? saveAsFile : undefined
         }
@@ -386,7 +403,7 @@ export function HtmlTemplateWorkspace({ templateId, local, initial, edits, onOpe
         }
         isSaving={save.isPending || saveFile.isPending}
         saveError={
-          save.error?.message ?? saveFile.error?.message ?? folderAction.error?.message ?? remove.error?.message ?? null
+          save.error?.message ?? saveFile.error?.message ?? remove.error?.message ?? null
         }
         onSave={handleSave}
         onOpen={guardedOpen}

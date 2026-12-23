@@ -43,8 +43,17 @@ export function ImportHtmlDialog({ onImport, hint = DEFAULT_HINT }: ImportHtmlDi
       setFileError('El archivo supera 2 MB')
       return
     }
+    if (!/\.(html?|xhtml)$/i.test(file.name)) {
+      setFileError('Solo se admiten archivos .html, .htm o .xhtml')
+      return
+    }
+    const content = await file.text() // await: esperamos a leer el archivo
+    if (content.includes('\0')) {
+      setFileError('El archivo parece binario, no un HTML')
+      return
+    }
     setFileError(null)
-    setText(await file.text()) // await: esperamos a leer el archivo
+    setText(content)
   }
 
   function handleImport(mode: ImportMode) {
@@ -67,7 +76,7 @@ export function ImportHtmlDialog({ onImport, hint = DEFAULT_HINT }: ImportHtmlDi
         <h2>Importar HTML</h2>
         <p className="muted">Pega el HTML o elige un archivo. {hint}</p>
 
-        <input type="file" accept=".html,.htm,text/html" onChange={handleFile} />
+        <input type="file" accept=".html,.htm,.xhtml,text/html" onChange={handleFile} />
         {fileError && <p className="error">{fileError}</p>}
 
         <textarea

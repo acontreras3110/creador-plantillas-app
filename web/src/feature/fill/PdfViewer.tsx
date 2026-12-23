@@ -22,10 +22,13 @@ export function PdfViewer({ base64, filename, actions }: PdfViewerProps) {
 
   return (
     <div className="pdf-viewer">
-      <a href={url} download={filename} className="download">
-        <Icon name="download" /> Descargar {filename}
-      </a>
-      {actions}
+      {/* Fila de herramientas sobre el visor: descargar (+ guardar) en una sola línea. */}
+      <div className="pdf-toolbar">
+        <a href={url} download={filename} className="download" title={filename}>
+          <Icon name="download" /> Descargar <span className="pdf-filename">{filename}</span>
+        </a>
+        {actions}
+      </div>
       <iframe src={url} title={`PDF ${filename}`} />
     </div>
   )

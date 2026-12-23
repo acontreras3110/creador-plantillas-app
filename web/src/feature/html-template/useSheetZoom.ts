@@ -19,10 +19,12 @@ const chosen = new Map<string, Zoom>()
 /** "8.5in" o "210mm" -> px de CSS. */
 const toPx = (length: string) => parseFloat(length) * (length.endsWith('mm') ? 96 / 25.4 : 96)
 
-export function useSheetZoom(view: 'design' | 'preview' | 'fill', fallback: number, paperWidth: string) {
+// `fallback` puede ser 'fit' (ajustar al ancho por defecto, como la vista «Rellenar»).
+export function useSheetZoom(view: 'design' | 'preview' | 'fill', fallback: Zoom, paperWidth: string) {
   const isNarrow = useSyncExternalStore(subscribe, () => narrow.matches)
   const [choice, setChoice] = useState<Zoom | null>(() => chosen.get(view) ?? null)
   const zoom = choice ?? (isNarrow ? 'fit' : fallback)
+  const fallbackScale = fallback === 'fit' ? 0.6 : fallback // antes de medir la mesa
 
   // El ancho disponible vive en el DOM: ResizeObserver avisa al girar el móvil o cambiar la ventana.
   // Ref por callback (un useState) y no useRef: en el formulario la mesa aparece DESPUÉS, cuando
@@ -44,6 +46,6 @@ export function useSheetZoom(view: 'design' | 'preview' | 'fill', fallback: numb
     setChoice(next)
   }
 
-  const fit = deskWidth > 0 ? Math.min(1.25, deskWidth / toPx(paperWidth)) : fallback
+  const fit = deskWidth > 0 ? Math.min(1.25, deskWidth / toPx(paperWidth)) : fallbackScale
   return { zoom, setZoom, scale: zoom === 'fit' ? fit : zoom, deskRef }
 }

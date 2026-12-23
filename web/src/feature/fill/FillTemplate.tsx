@@ -28,7 +28,7 @@ import { LivePreview } from './LivePreview'
 import { PdfViewer } from './PdfViewer'
 import { PostmanRequest } from './PostmanRequest'
 import { useTemplateForm } from './useTemplateForm'
-import { Icon } from '../../lib/Icon'
+import { Icon, type IconName } from '../../lib/Icon'
 import { plural } from '../../lib/plural'
 import { storageEnabled } from '../auth/config'
 import '../pdfs/pdfs.css'
@@ -36,6 +36,9 @@ import { useSavePdf } from '../pdfs/queries'
 import { SavePdfButton } from '../pdfs/SavePdfButton'
 
 type ResultView = 'preview' | 'pdf' | PdfFormat | 'postman'
+
+// Icono de cada pestaña de contenido extraído (solo presentación).
+const FORMAT_ICON: Record<PdfFormat, IconName> = { markdown: 'edit', text: 'list', json: 'code' }
 type PdfState = ReturnType<typeof useGeneratePdf>
 type SaveState = ReturnType<typeof useSavePdf>
 
@@ -145,13 +148,13 @@ function FillSession({ source, origin, fields, pdf, save, view, onViewChange, ac
           </button>
           {EXTRACT_FORMATS.map(({ id, label }) => (
             <button key={id} type="button" aria-pressed={view === id} onClick={() => onViewChange(id)}>
-              {label}
+              <Icon name={FORMAT_ICON[id]} /> {label}
             </button>
           ))}
           {/* La petición de Postman apunta a /api/templates/{id}: un archivo local no tiene id. */}
           {source.id !== null && (
             <button type="button" aria-pressed={view === 'postman'} onClick={() => onViewChange('postman')}>
-              Postman
+              <Icon name="upload" /> Postman
             </button>
           )}
         </nav>

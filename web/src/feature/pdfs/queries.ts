@@ -8,7 +8,7 @@
 // La caché ya es de UN usuario: AuthGate crea un QueryClient por sesión.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { pdfBlob } from '../fill/pdfBlob'
-import { listPdfs, pdfUrl, removePdf, uploadPdf, type SavedPdf } from './api'
+import { base64Bytes, listPdfs, MAX_SAVED_PDF_BYTES, PdfTooLargeError, pdfUrl, removePdf, uploadPdf, type SavedPdf } from './api'
 
 export const pdfKeys = {
   list: () => ['pdfs', 'list'] as const,
@@ -24,7 +24,11 @@ export type SavePdfInput = { fileName: string; base64: string }
 export function useSavePdf() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ fileName, base64 }: SavePdfInput) => uploadPdf(fileName, pdfBlob(base64)),
+    mutationFn: ({ fileName, base64 }: SavePdfInput) => {
+      // Antes de crear el Blob y de subir: así un PDF enorme no gasta memoria ni red.
+      if (base64Bytes(base64) > MAX_SAVED_PDF_BYTES) return Promise.reject(new PdfTooLargeError())
+      return uploadPdf(fileName, pdfBlob(base64))
+    },
     // Devolver la promesa: isPending dura hasta que la lista ya trae el PDF nuevo.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: pdfKeys.list() }),
   })
