@@ -933,8 +933,8 @@ a mitad con un PDF grande: la petición queda en «cancelled».
   `.html/.htm/.xhtml` y sin bytes NUL. El HTML NO se sanea en el cliente.
 - **Topes de tamaño:** una imagen de entrada no puede pasar de 10 MB (`MAX_INPUT_IMAGE_BYTES`; se mira `file.size`
   ANTES de leer el archivo). El error se ve en `ImageButton`; en un DOCX esa imagen cuenta como omitida y sale en el
-  aviso. Al guardar en «Mis PDF» el tope es 25 MB (`MAX_SAVED_PDF_BYTES`), estimado como `base64.length * 3 / 4`
-  sin crear el Blob; `PdfTooLargeError` lleva el motivo y `SavePdfButton` lo muestra (`logged()` solo registra el `name`).
+  aviso. ~~Al guardar en «Mis PDF» el tope era 25 MB (`MAX_SAVED_PDF_BYTES`, `PdfTooLargeError`)~~: **obsoleto**, se
+  borró (ver «Correcciones de la auditoría — editor y limpieza»); ahora solo limita la API (15 MB al generar).
 - **La defensa definitiva es la API:** el front es ayuda de usabilidad; cualquiera puede saltárselo con `curl`.
   La API vuelve a validar y sanea.
 
@@ -1050,3 +1050,27 @@ con el teclado; estrecha a <700px (nombre y botón a ancho completo).
   solo puede pasar pegando HTML con un `data:` enorme, y entonces responde la API. Por eso no se añadió un aviso en el front.
 
 🔍 Pruébalo: sube un SVG con `<rect style="fill:url(&quot;#g&quot;)"/>` y un `<linearGradient id="g">`; luego otro con `onload=` y lee el motivo.
+
+## Correcciones de la auditoría — analizador y formulario
+- **`{{../cliente}}` en un `each`:** ❌ se tomaba como campo de la lista. ✅ `analyze.ts` mira `path.depth`: si es > 0 (`../`, `../../`)
+  se registra como variable de primer nivel. Mismo criterio que `analyzeVariables` de la API.
+- **Campo con punto dentro de una lista** (`{{#each items}}{{cliente.nombre}}{{/each}}`): RHF lo leería como objeto anidado y la API
+  responde 422. `problemOf` (`fillSource.ts`) lo avisa para archivos locales, igual que `{{cliente.nombre}}` fuera de listas.
+- **Límites en el formulario:** `buildSchema` aplica 10.000 caracteres por texto y 500 filas por lista (`MAX_TEXT`/`MAX_ROWS`,
+  exportadas desde `jsonImport.ts`), con el nombre del campo en el mensaje.
+- **Tests:** Vitest (entorno `node`, solo funciones puras) en `analyze.test.ts` y `formModel.test.ts`; `npm test`.
+  `writeDocument`/`designDoc` no se probaron: necesitan DOM.
+
+## Correcciones de la auditoría — editor y limpieza
+- **Texto perdido al crear plantilla:** al responder el POST, `onOpen(id)` cambia la `key` y monta otro editor con la versión del servidor.
+  ❌ Lo escrito mientras viajaba la petición se perdía. ✅ `creating = save.isPending && templateId === null`: `.html-workspace` lleva
+  `inert` (bloquea teclado, ratón y foco, también en el iframe de Diseño y CodeMirror), el nombre y la categoría de `TemplateBar` se
+  desactivan y se muestra «Guardando…» (`role="status"`). Al actualizar una existente no hace falta: ya se conserva lo escrito.
+- **Código sin uso borrado:** `PdfTooLargeError`, `MAX_SAVED_PDF_BYTES`, `base64Bytes` y la comprobación de 25 MB al guardar en «Mis PDF»:
+  «Guardar» solo recibe PDF de la API, que ya rechaza los de más de 15 MB. (Las menciones antiguas en secciones previas de estas notas quedan obsoletas.)
+- **`useObjectUrl` genérico** (`<T>(source, toBlob)`): lo usa también `compare/VisualView.tsx` y se borra `compare/useBlobUrl.ts` (mismo patrón, misma revocación de URLs).
+- **`lib/readBase64.ts`:** una sola copia (antes idéntica en `PdfToBase64` y `PdfExtractPage`).
+- **`useSheetZoom`** usa `lib/useMediaQuery` en vez de su propio `matchMedia` + subscribe.
+- **`lib/useMenuKeys.ts`:** el teclado del «menu button» (foco inicial, flechas, Inicio/Fin, Escape, Tab) vive en un hook junto a `useDismiss`; lo usan `UserMenu` y `BarMoreMenu`.
+- **Menores:** `MAX_INPUT_IMAGE_BYTES` ya no se exporta; `Destination` se importa de `SaveDestination` (sin re-export en `TemplateBar`);
+  `ConditionForm` recibe `onInsert={insertAndClose}`. `pane()` conserva el `TOOLS.find` del `label`: pasarlo a mano en 7 llamadas duplicaría las etiquetas.

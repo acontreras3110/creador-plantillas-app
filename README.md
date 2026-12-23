@@ -142,7 +142,7 @@ confirmación. Sirve también para los borradores de la carpeta local.
   ciclo de vida borra automáticamente todo lo del prefijo `pdfs/` a los 90 días; las subidas multipart incompletas se
   abortan a los 7. La regla se aplica **también a los PDF que ya existían** (cuenta la antigüedad del objeto, no la
   fecha del despliegue): al desplegarla se borrarán los de más de 90 días. Para cambiarlo, edita `PDF_RETENTION_DAYS`
-  en `amplify/backend.ts`. Tope de tamaño: no existe en S3/IAM; la web rechaza guardar PDF > 25 MB.
+  en `amplify/backend.ts`. Tope de tamaño: no existe en S3/IAM; el único límite es el de la API al generar el PDF (15 MB).
 
 Para activarlo, despliega (`npx ampx sandbox --once`) y copia de `amplify_outputs.json` a `web/.env.local`:
 
@@ -520,6 +520,10 @@ npm run dev                      # http://localhost:5173
 Si 3000/5432 están ocupados: `DB_PORT=55432 API_PORT=3010 docker compose up --build`
 y en `web/.env.local`: `VITE_API_URL=http://localhost:3010`.
 
+Los puertos de `db`, `s3` y `api` se publican solo en `127.0.0.1` (`docker-compose.yml`): no son accesibles desde otras
+máquinas. Para exponerlos en la red, cambia el mapeo de `ports` (p. ej. `"${API_PORT:-3000}:3000"`), sabiendo que `db`
+usa credenciales de desarrollo (`app`/`app`).
+
 ### Desarrollo local (sin contenedor de API)
 
 ```bash
@@ -562,7 +566,16 @@ cd web && npm run gen:api        # regenera src/api/schema.d.ts desde /api/opena
 - **Quién puede escribir o pedir trabajo** (`POST`/`PUT`/`DELETE`): **403** si llega un `Origin` que no está en
   `CORS_ORIGINS` ni es el de la propia API; **415** si el cuerpo no es `application/json` (usa
   `-H "Content-Type: application/json"` con curl). Sin `Origin` (curl, Postman) funciona igual.
+- `CORS_ORIGINS` (lista separada por comas) se normaliza en la API: se quitan espacios y las `/` finales de cada origen.
 - Límites: cuerpo de hasta 10 MB (**413**); `/api/documents/render` atiende 3 a la vez y encola 20 (**429**).
+- **422 `plantilla_demasiado_grande`:** el render cuenta las vueltas de todos los `{{#each}}` y los caracteres que
+  generan; si pasa de **100 000 vueltas** o **20 000 000 de caracteres** se rechaza (listas anidadas o bloques repetidos).
+- **422 `campo_anidado_en_lista`:** al guardar (y en los borradores), `{{cliente.nombre}}` dentro de un `{{#each}}` se
+  rechaza; usa campos simples. `{{this.x}}` y `{{x}}` valen; `{{../x}}` cuenta como variable de primer nivel.
+- **Helper `{{log}}` desactivado:** no se registra (escribiría datos del usuario en los logs); usarlo con argumentos da
+  422 `render_fallido` al renderizar.
+- **PDF:** plazo total de **20 s** desde que toma turno (**504** `pdf_timeout`) y, además de 3 simultáneos (1 en
+  Lambda), cola máxima de **20** (**429** `cola_llena`).
 - Topes: **200 plantillas por usuario** (`POST /api/templates` -> **409** `limite_plantillas`; sin login no aplica) y
   PDF generado de **15 MB** y **200 páginas** como máximo (**413** `pdf_grande` / `pdf_paginas`, en `/pdf` de plantillas y
   de borradores). Las páginas se cuentan con los objetos `/Type /Page` del PDF de Chromium.
@@ -784,10 +797,12 @@ El bucket solo existe con `DEPLOY_API=1`.
   DATABASE_URL=... HTML_BUCKET=... npm run migrate:html                # migra (añade HTML_S3_* en local: endpoint `http://localhost:9090`, claves `dev`)
   ```
 
-  **Orden al desplegar (con plantillas ya guardadas):** (1) haz una **copia de la BD** (Neon); (2) despliega la **API
-  nueva** (lee `html_key` y también filas legadas con `html`); (3) aplica la migración `0003` (`npx drizzle-kit migrate`;
-  el servicio `migrate` de Docker la aplica sola); (4) `npm run migrate:html -- --dry-run` y revisa la lista; (5) sin
-  `--dry-run`. `migrate:html` deja `html` en NULL: si lo ejecutas antes de desplegar la API nueva, la antigua vería plantillas vacías.
+  **Orden al desplegar (con plantillas ya guardadas):** (1) haz una **copia de la BD** (Neon); (2) aplica la migración
+  `0003` (`npx drizzle-kit migrate`; el servicio `migrate` de Docker la aplica sola): solo añade columnas y permite
+  nulos, así que la API antigua sigue funcionando; (3) despliega la **API nueva** (lee `html_key` y también filas
+  legadas con `html`; **no** la despliegues antes de migrar: consulta `html_key`/`data_mapping`, que no existen hasta
+  entonces, y respondería 500); (4) `npm run migrate:html -- --dry-run` y revisa la lista; (5) sin `--dry-run`.
+  `migrate:html` deja `html` en NULL: si lo ejecutas antes de desplegar la API nueva, la antigua vería plantillas vacías.
 - **Riesgo conocido:** BD y S3 no son transaccionales; los huérfanos son posibles y baratos. Si hiciera falta, un
   barrido que compare `templates/*` con `html_key` los limpia.
 
@@ -799,6 +814,8 @@ npm install
 npm test                    # Vitest + PGlite (Postgres en memoria, sin Docker)
 npm run db:generate         # nueva migración tras cambiar src/db/schema.ts
 ```
+
+Front: `cd web && npm test` (Vitest, entorno `node`, funciones puras).
 
 ## Agentes de Claude Code
 
