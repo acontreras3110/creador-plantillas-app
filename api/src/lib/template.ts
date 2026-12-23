@@ -1,7 +1,8 @@
 import Handlebars from "handlebars";
 import { Parser } from "htmlparser2";
-import type { TemplateVariable } from "@/db/schema";
+import type { DataMapping, Template, TemplateVariable } from "@/db/schema";
 import { HttpError } from "./http";
+import { dataUrlProblem, hasInvalidDataUrl, MAX_IMAGE_BYTES, neutralizeCssDataUrls } from "./imageData";
 import { log } from "./logger";
 
 /**
@@ -14,8 +15,13 @@ import { log } from "./logger";
  * Se quita:
  *  - elementos que ejecutan código o cargan otros documentos/recursos (script, iframe, link...);
  *  - <meta http-equiv> (refresh/redirecciones);
- *  - atributos on* (onclick, onerror...), srcdoc y URLs javascript:/vbscript:/data:text/html.
- * Se conserva: <style>, style/class, imágenes y fuentes data:, comentarios, Handlebars.
+ *  - atributos on* (onclick, onerror...), srcdoc y URLs javascript:/vbscript:/data:text/html;
+ *  - `data:` que no sean una imagen válida (MIME permitido + magic bytes + tope + SVG inerte, ver
+ *    imageData.ts) en src/srcset/poster/href y en url(...) de style y <style>: se quitan (el
+ *    atributo, o solo ese url()), sin rechazar la petición. Excepciones: una imagen auténtica de más
+ *    de 1,5 MB SÍ se rechaza al guardar (413 imagen_grande, no se recorta en silencio); valores con
+ *    `{{...}}` no se validan (se revalida tras renderizar); fuentes `data:` se conservan en url() de CSS.
+ * Se conserva: <style>, style/class, imágenes data: válidas, comentarios, Handlebars.
  * Segunda capa (paso 6): Playwright renderiza sin JS y sin red.
  */
 const DROP_ELEMENTS = new Set(["script", "iframe", "frame", "frameset", "object", "embed", "applet", "base", "link", "noscript"]);
@@ -24,6 +30,8 @@ const BAD_URL = /^(javascript|vbscript|data:text\/html)/i;
 
 function isBadAttribute(name: string, value: string): boolean {
   if (name.startsWith("on") || name === "srcdoc") return true;
+  // ❌ Fiarse de "data:image/jpeg": puede ser PHP/HTML disfrazado. ✅ Se valida el contenido real.
+  if (hasInvalidDataUrl(name, value)) return true;
   // Quitar espacios/controles: "java\tscript:" también lo ejecuta el navegador.
   return BAD_URL.test(value.replace(/[\s\u0000-\u001f]+/g, ""));
 }
@@ -41,6 +49,7 @@ export function sanitizeWithStats(html: string) {
   let out = html;
   let elements = 0;
   let attributes = 0;
+  let oversized = 0;
   const tags = new Set<string>();
   // Se repite hasta que no cambie nada: al cortar, los trozos que quedan pueden juntarse y
   // formar una etiqueta nueva ("<<link>script>" -> "<script>").
@@ -48,7 +57,8 @@ export function sanitizeWithStats(html: string) {
     // htmlparser2 lee "<![CDATA[" hasta "]]>"; el navegador (en HTML) cierra en el primer ">"
     // y ejecutaría lo que hubiera detrás. Se quita el delimitador.
     const pass = sanitizePass(out.replace(/<!\[CDATA\[/g, ""));
-    if (pass.html === out) return { html: out, elements, tags: [...tags], attributes };
+    oversized += pass.oversized;
+    if (pass.html === out) return { html: out, elements, tags: [...tags], attributes, oversized };
     out = pass.html;
     elements += pass.tags.length;
     attributes += pass.attributes;
@@ -61,6 +71,7 @@ function sanitizePass(html: string) {
   const cuts: Cut[] = [];
   const tags: string[] = [];
   let attributes = 0;
+  let oversized = 0; // imágenes auténticas por encima de MAX_IMAGE_BYTES (se quitan; al guardar -> 413)
   // Elemento que se está cortando entero (p. ej. <script>...</script>). Se anota el tipo
   // explícito: TS no "ve" que los callbacks lo modifican y lo estrecharía a `null`.
   let dropping = null as { name: string; start: number; depth: number } | null;
@@ -69,6 +80,19 @@ function sanitizePass(html: string) {
   let ignored = null as { start: number; bad: number } | null;
   let reported = false;
   let ended = false;
+  // Rango del texto del <style> abierto (start -1 = aún sin texto).
+  let styleText = null as { start: number; end: number } | null;
+
+  const flushStyle = () => {
+    const range = styleText;
+    styleText = null;
+    if (!range || range.start < 0) return;
+    const fixed = neutralizeCssDataUrls(html.slice(range.start, range.end + 1));
+    if (!fixed.removed) return;
+    attributes += fixed.removed;
+    oversized += fixed.oversized;
+    cuts.push({ start: range.start, end: range.end, replacement: fixed.css });
+  };
 
   const cutIgnored = (end: number) => {
     if (ignored?.bad && !dropping) {
@@ -113,6 +137,7 @@ function sanitizePass(html: string) {
         reported = true;
       },
       onattribute(name, value) {
+        if (dataUrlProblem(name, value) === "too_large") oversized++;
         if (ignored && isBadAttribute(name, value)) ignored.bad++;
       },
       onopentag(name, attribs) {
@@ -129,9 +154,17 @@ function sanitizePass(html: string) {
           else dropping = { name, start, depth: 1 };
           return;
         }
-        const entries = Object.entries(attribs);
-        if (entries.some(([n, v]) => isBadAttribute(n, v))) {
-          attributes += entries.filter(([n, v]) => isBadAttribute(n, v)).length;
+        // style="background:url(data:...)": solo se neutraliza el url() inválido, el resto se queda.
+        let styleFixed = 0;
+        const entries = Object.entries(attribs).map(([n, v]): [string, string] => {
+          if (n !== "style" || isBadAttribute(n, v)) return [n, v];
+          const fixed = neutralizeCssDataUrls(v);
+          styleFixed += fixed.removed;
+          oversized += fixed.oversized;
+          return [n, fixed.css];
+        });
+        if (styleFixed || entries.some(([n, v]) => isBadAttribute(n, v))) {
+          attributes += styleFixed + entries.filter(([n, v]) => isBadAttribute(n, v)).length;
           // Solo ESTA etiqueta se reescribe (sin los atributos peligrosos).
           const kept = entries
             .filter(([n, v]) => !isBadAttribute(n, v))
@@ -140,8 +173,16 @@ function sanitizePass(html: string) {
           const selfClosing = html.slice(start, end + 1).endsWith("/>");
           cuts.push({ start, end, replacement: `<${name}${kept}${selfClosing ? " /" : ""}>` });
         }
+        if (name === "style") styleText = { start: -1, end: -1 };
+      },
+      ontext() {
+        // Contenido de <style>: se acumula el rango (puede llegar en trozos) y se sanea al cerrar.
+        if (!styleText || dropping) return;
+        if (styleText.start < 0) styleText.start = parser.startIndex;
+        styleText.end = parser.endIndex;
       },
       onclosetag(name, isImplied) {
+        if (name === "style" && !dropping) flushStyle();
         if (!dropping || name !== dropping.name) return;
         if (--dropping.depth > 0) return;
         // Nunca se cerró (falta </script>, <object> suelto): se corta hasta el final, abajo.
@@ -167,6 +208,7 @@ function sanitizePass(html: string) {
   parser.write(html);
   ended = true;
   parser.end();
+  flushStyle(); // <style> sin cerrar
   if (dropping) cuts.push({ start: dropping.start, end: html.length - 1, replacement: "" });
 
   // Aplicar de atrás hacia delante: así los índices anteriores siguen siendo válidos.
@@ -174,7 +216,7 @@ function sanitizePass(html: string) {
   for (const c of cuts.sort((a, b) => b.start - a.start)) {
     out = out.slice(0, c.start) + c.replacement + out.slice(c.end + 1);
   }
-  return { html: out, tags, attributes };
+  return { html: out, tags, attributes, oversized };
 }
 
 /**
@@ -183,8 +225,16 @@ function sanitizePass(html: string) {
  *   null      -> valor          {{cliente}}, {{#if monto}}, {{#ifEquals medio-pago 1}}
  *   string[]  -> lista + campos {{#each coberturas}} {{this.codigo}} {{descripcion}} {{/each}}
  * (@index, @first... y {{this}} solo no son campos.) 422 si no es Handlebars válido.
+ *
+ * Claves peligrosas (`__proto__`, `constructor`, `prototype` en CUALQUIER segmento de la ruta):
+ * con `strict` (al guardar) -> 422; sin `strict` (leer filas viejas) se ignoran. Así nunca se
+ * construye un objeto con esas claves a partir del HTML (contaminación de Object.prototype).
  */
-export function analyzeVariables(html: string): Map<string, string[] | null> {
+const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const isDangerousPath = (p: hbs.AST.PathExpression) => p.parts.some((s) => DANGEROUS_KEYS.has(String(s))) || DANGEROUS_KEYS.has(p.original);
+const dangerousKey = () => new HttpError(422, "Nombre de variable no permitido (__proto__, constructor, prototype)", "variable_no_permitida");
+
+export function analyzeVariables(html: string, { strict = true } = {}): Map<string, string[] | null> {
   let program: hbs.AST.Program;
   try {
     program = Handlebars.parse(html);
@@ -203,6 +253,10 @@ export function analyzeVariables(html: string): Map<string, string[] | null> {
     if (expr.type !== "PathExpression") return; // literales (1, "x") no son variables
     const path = expr as hbs.AST.PathExpression;
     if (path.data || path.parts.length === 0) return; // @index, {{this}}
+    if (isDangerousPath(path)) {
+      if (strict) throw dangerousKey();
+      return;
+    }
     if (list) {
       const fields = found.get(list);
       const field = path.parts.join("."); // "this.codigo" -> parts ["codigo"]
@@ -224,7 +278,12 @@ export function analyzeVariables(html: string): Map<string, string[] | null> {
       const b = node as hbs.AST.BlockStatement;
       const first = b.params[0];
       if (b.path.original === "each" && !list && first?.type === "PathExpression") {
-        const key = (first as hbs.AST.PathExpression).original;
+        const firstPath = first as hbs.AST.PathExpression;
+        if (isDangerousPath(firstPath)) {
+          if (strict) throw dangerousKey();
+          return;
+        }
+        const key = firstPath.original;
         if (found.get(key) == null) found.set(key, []); // lista (aunque antes se viera como valor)
         if (b.program) visit(b.program, key);
       } else {
@@ -242,28 +301,31 @@ export function analyzeVariables(html: string): Map<string, string[] | null> {
 /** Claves de primer nivel usadas (sin repetir, en orden de aparición). */
 export const extractVariableKeys = (html: string) => [...analyzeVariables(html).keys()];
 
-export type DataMapping = { [key: string]: string | DataMapping | DataMapping[] };
+export type { DataMapping };
 
 /** "a.b.c" -> { a: { b: { c: "" } } } (Handlebars resuelve {{a.b.c}} navegando objetos). */
 function setPath(target: DataMapping, path: string) {
   const parts = path.split(".");
+  // Defensa en profundidad (analyzeVariables ya las descarta): nunca escribir claves del prototipo.
+  if (parts.some((p) => DANGEROUS_KEYS.has(p))) return;
   let node = target;
   for (const part of parts.slice(0, -1)) {
-    if (typeof node[part] !== "object" || Array.isArray(node[part])) node[part] = {};
+    // Object.hasOwn, no `in`/lectura directa: "get", "toString"... existen en Object.prototype.
+    if (!Object.hasOwn(node, part) || typeof node[part] !== "object" || Array.isArray(node[part])) node[part] = {};
     node = node[part] as DataMapping;
   }
   const last = parts[parts.length - 1]!;
-  if (!(last in node)) node[last] = "";
+  if (!Object.hasOwn(node, last)) node[last] = "";
 }
 
 /**
  * Molde de datos para rellenar la plantilla: cada clave con "" y cada lista con UN elemento
- * de ejemplo con sus campos. Se calcula del HTML (no se guarda): nunca se desfasa.
+ * de ejemplo con sus campos. Se calcula del HTML al guardar (columna `data_mapping`).
  *   { "asegurado": "", "coberturas": [{ "codigo": "", "descripcion": "" }] }
  */
 export function buildDataMapping(html: string): DataMapping {
   const mapping: DataMapping = {};
-  for (const [key, fields] of analyzeVariables(html)) {
+  for (const [key, fields] of analyzeVariables(html, { strict: false })) {
     if (fields === null) {
       setPath(mapping, key);
     } else {
@@ -275,11 +337,15 @@ export function buildDataMapping(html: string): DataMapping {
   return mapping;
 }
 
-/** Respuesta de la API: la fila + su `dataMapping` (derivado del html). */
-/** La fila tal como sale por la API: con `dataMapping` y SIN `owner` (dato interno). */
-export const withDataMapping = <T extends { html: string; owner?: string | null }>({ owner: _owner, ...t }: T) => ({
+/**
+ * La fila tal como sale por la API: con `html` (leído de S3 o de la BD, ver `loadHtml`) y
+ * `dataMapping`, y SIN `owner` ni `htmlKey` (datos internos). `dataMapping` sale de la columna
+ * guardada; las filas legadas (null) lo derivan del html.
+ */
+export const toTemplateResponse = ({ owner: _owner, htmlKey: _key, dataMapping, html: _html, ...t }: Template, html: string) => ({
   ...t,
-  dataMapping: buildDataMapping(t.html),
+  html,
+  dataMapping: dataMapping ?? buildDataMapping(html),
 });
 
 /**
@@ -295,7 +361,15 @@ export function prepareTemplate(rawHtml: string, definitions: TemplateVariable[]
     seen.add(d.key);
   }
 
-  const { html, elements, tags, attributes } = sanitizeWithStats(rawHtml);
+  const { html, elements, tags, attributes, oversized } = sanitizeWithStats(rawHtml);
+  // Antes se recortaba en silencio (la imagen desaparecía al guardar): ahora se avisa. 413 como el resto de topes de tamaño.
+  if (oversized) {
+    throw new HttpError(
+      413,
+      `Una imagen pesa más de ${String(MAX_IMAGE_BYTES / 1024 / 1024).replace(".", ",")} MB. Redúcela o comprímela antes de insertarla.`,
+      "imagen_grande",
+    );
+  }
   if (elements || attributes) {
     // Un borrador no se guarda y la vista previa lo manda a cada pausa: ahí solo en debug.
     const message = `Saneado: contenido peligroso quitado ${saving ? "al guardar" : "de un borrador"}`;

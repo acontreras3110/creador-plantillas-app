@@ -38,7 +38,7 @@ const isEmpty = (v: RenderData[string] | undefined) =>
  * los que faltan salen vacíos. Todo lo demás es el mismo camino que el PDF.
  */
 export function renderTemplate(
-  template: Pick<Template, "html" | "variables">,
+  template: Pick<Template, "variables"> & { html: string },
   data: RenderData,
   { requireAll = true }: { requireAll?: boolean } = {},
 ): string {
