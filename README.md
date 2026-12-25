@@ -156,7 +156,8 @@ Sin las tres (o sin las del login) la función no aparece. `npx ampx sandbox del
 
 ## Desplegar en AWS (Lambda + Neon + Amplify Hosting)
 
-Preparado, **no desplegado**. La API va en **Lambda** como imagen Docker (la etapa `lambda` de `api/Dockerfile`: la
+**Desplegado** (diciembre 2026): web en <https://creador-plantillas-web.amplify.app> (subida manual de un zip de
+`web/dist`, compilado con `VITE_API_URL` apuntando a la Lambda). La API va en **Lambda** como imagen Docker (la etapa `lambda` de `api/Dockerfile`: la
 misma de Compose más [AWS Lambda Web Adapter](https://github.com/aws/aws-lambda-web-adapter)), Postgres en **Neon**
 (plan gratuito) y la web en **Amplify Hosting**. Sin VPC, NAT, RDS, Secrets Manager ni concurrencia aprovisionada.
 

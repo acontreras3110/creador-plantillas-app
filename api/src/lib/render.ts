@@ -61,6 +61,27 @@ const isEmpty = (v: RenderData[string] | undefined) =>
   v === undefined || (typeof v === "string" ? v.trim() === "" : v.length === 0);
 
 /**
+ * El formulario manda claves planas ("direccion.calle") y Handlebars busca direccion -> calle.
+ * Si `direccion` ya es un valor o una lista, se respeta. Solo se baja por propiedades propias.
+ */
+function nestDottedKeys(flat: RenderData): Record<string, unknown> {
+  const context: Record<string, unknown> = { ...flat };
+  for (const [key, value] of Object.entries(flat)) {
+    const parts = key.split(".");
+    const last = parts.pop()!;
+    let node: Record<string, unknown> | null = parts.length ? context : null;
+    for (const part of parts) {
+      if (!Object.hasOwn(node!, part)) node![part] = {};
+      const next: unknown = node![part];
+      node = typeof next === "object" && next !== null && !Array.isArray(next) ? (next as Record<string, unknown>) : null;
+      if (!node) break;
+    }
+    if (node) node[last] = value;
+  }
+  return context;
+}
+
+/**
  * `requireAll: false` = VISTA PREVIA (el usuario aún escribe): no exige los obligatorios y
  * los que faltan salen vacíos. Todo lo demás es el mismo camino que el PDF.
  */
@@ -77,7 +98,7 @@ export function renderTemplate(
 
   // Solo las claves de la plantilla (lo demás que llegue se ignora).
   const known = new Set(template.variables.map((v) => v.key));
-  const context = Object.fromEntries(Object.entries(data).filter(([k]) => known.has(k)));
+  const context = nestDottedKeys(Object.fromEntries(Object.entries(data).filter(([k]) => known.has(k))));
 
   let output: string;
   spent = { iterations: 0, chars: 0 };

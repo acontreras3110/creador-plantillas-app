@@ -34,6 +34,24 @@ describe("renderTemplate: topes", () => {
   });
 });
 
+describe("renderTemplate: claves con punto", () => {
+  it("se rellenan desde los datos planos del formulario", () => {
+    const tpl = {
+      html: "{{direccion.calle}}, {{direccion.ciudad}}{{#each l}} {{../direccion.ciudad}}{{/each}}",
+      variables: vars("direccion.calle", "direccion.ciudad", "l"),
+    };
+    const data = { "direccion.calle": "Uno", "direccion.ciudad": "Dos", l: rows(1) };
+    expect(renderTemplate(tpl, data)).toBe("Uno, Dos Dos");
+  });
+
+  it("no pisa un valor ni una lista con el mismo nombre, ni contamina el prototipo", () => {
+    const tpl = { html: "{{a}}|{{l.length}}|{{x.__proto__.y}}", variables: vars("a", "a.b", "l", "l.length", "__proto__.sucio") };
+    expect(renderTemplate(tpl, { a: "v", "a.b": "w", l: rows(2), "l.length": "9" })).toBe("v|2|");
+    renderTemplate(tpl, { "__proto__.sucio": "si" });
+    expect(({} as Record<string, unknown>).sucio).toBeUndefined();
+  });
+});
+
 const g = globalThis as unknown as { browser?: Promise<unknown> };
 // Navegador falso cuyo page.pdf() no termina nunca (salvo que se cierre el contexto).
 function hangingBrowser() {
