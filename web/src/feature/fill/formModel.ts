@@ -41,6 +41,15 @@ export function buildFormFields(template: Pick<Template, 'html' | 'variables'>):
   })
 }
 
+// 🔑 RHF lee el punto de un nombre como ruta: register('direccion.calle') crea
+//    { direccion: { calle } } y la API espera la clave plana.
+//    ❌ register(f.key)  ✅ register(formName(f.key)) y volver al punto antes de enviar.
+//    "$" no puede aparecer en una clave, así que la vuelta no es ambigua.
+export const formName = (key: string) => key.replaceAll('.', '$')
+
+const fromFormNames = (values: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(values).map(([name, v]) => [name.replaceAll('$', '.'), v]))
+
 // Los mismos límites que la API y la importación de JSON: sin ellos el 422 llegaba mudo.
 const trimmedText = (label: string) => z.string().trim().max(MAX_TEXT, `${label}: máximo ${MAX_TEXT} caracteres`)
 const requiredText = (label: string) => trimmedText(label).min(1, 'Obligatorio')
@@ -52,15 +61,16 @@ export function buildSchema(fields: FormField[], { validate = true } = {}) {
   const shape: Record<string, z.ZodType> = {}
   for (const f of fields) {
     if (f.kind === 'value') {
-      shape[f.key] = f.required ? text(f.label) : z.string().max(MAX_TEXT, `${f.label}: máximo ${MAX_TEXT} caracteres`)
+      shape[formName(f.key)] = f.required ? text(f.label) : z.string().max(MAX_TEXT, `${f.label}: máximo ${MAX_TEXT} caracteres`)
     } else {
       // Cada fila: todos sus campos obligatorios (si la fila existe, se rellena entera).
       const row = z.object(Object.fromEntries(f.fields.map((name) => [name, text(`${f.label}, ${labelFromKey(name)}`)])))
       const rows = z.array(row).max(MAX_ROWS, `${f.label}: máximo ${MAX_ROWS} filas`)
-      shape[f.key] = validate && f.required ? rows.min(1, 'Agrega al menos una fila') : rows
+      shape[formName(f.key)] = validate && f.required ? rows.min(1, 'Agrega al menos una fila') : rows
     }
   }
-  return z.object(shape)
+  // Entra con nombres de formulario y SALE con las claves de la plantilla.
+  return z.object(shape).transform(fromFormNames)
 }
 
 /**
@@ -70,7 +80,7 @@ export function buildSchema(fields: FormField[], { validate = true } = {}) {
  */
 export function toPdfData(fields: FormField[], values: FormValues): FormValues {
   const parsed = buildSchema(fields, { validate: false }).safeParse(values)
-  return parsed.success ? (parsed.data as FormValues) : values
+  return (parsed.success ? parsed.data : fromFormNames(values)) as FormValues
 }
 
 /** Obligatorios vacíos con la regla de la API (texto en blanco o lista sin filas): causan un 422. */
@@ -85,6 +95,6 @@ export const emptyRow = (fields: string[]): ListRow => Object.fromEntries(fields
 
 export function buildDefaults(fields: FormField[]): FormValues {
   return Object.fromEntries(
-    fields.map((f) => [f.key, f.kind === 'value' ? '' : f.required ? [emptyRow(f.fields)] : []]),
+    fields.map((f) => [formName(f.key), f.kind === 'value' ? '' : f.required ? [emptyRow(f.fields)] : []]),
   )
 }

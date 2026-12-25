@@ -6,7 +6,7 @@
 //      renders: React pierde la cuenta de qué estado es de quién).
 //   ✅ Un componente por lista; CADA instancia llama a su useFieldArray una sola vez.
 import { useFieldArray, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form'
-import { emptyRow, type FormField, type FormValues } from './formModel'
+import { emptyRow, formName, type FormField, type FormValues } from './formModel'
 import { labelFromKey } from '../template/types'
 import { Icon } from '../../lib/Icon'
 
@@ -25,8 +25,8 @@ type RowErrors = { message?: string; root?: { message?: string } } & Record<
 export function ListField({ field, control, register, errors }: ListFieldProps) {
   // `fields` (de RHF) = filas actuales, cada una con un `id` estable para usar como key.
   // ❌ key={index}: al borrar la fila 0, React reutilizaría sus inputs para la fila 1.
-  const rows = useFieldArray({ control, name: field.key as never })
-  const listErrors = errors[field.key] as RowErrors | undefined
+  const rows = useFieldArray({ control, name: formName(field.key) as never })
+  const listErrors = errors[formName(field.key)] as RowErrors | undefined
 
   return (
     <fieldset className="list-field">
@@ -45,7 +45,7 @@ export function ListField({ field, control, register, errors }: ListFieldProps) 
               <label key={name} className="form-field">
                 <span>{labelFromKey(name)}</span>
                 {/* Nombre con puntos = ruta: "coberturas.0.codigo" -> data.coberturas[0].codigo */}
-                <input {...register(`${field.key}.${index}.${name}`)} aria-invalid={!!error} />
+                <input {...register(`${formName(field.key)}.${index}.${name}`)} aria-invalid={!!error} />
                 {error && <small className="error">{error}</small>}
               </label>
             )

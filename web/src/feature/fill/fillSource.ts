@@ -2,7 +2,7 @@
 // En los dos casos es la versión GUARDADA; lo que se está editando no llega aquí.
 import { analyzeTemplate } from '../html-template/analyze'
 import type { LocalDocument } from '../local/localFolder'
-import { labelFromKey } from '../template/types'
+import { labelFromKey, VARIABLE_KEY_REGEX } from '../template/types'
 import type { Template, TemplateInput } from '../templates/api'
 
 export type FillSource = {
@@ -24,7 +24,6 @@ export const databaseSource = ({ id, updatedAt, name, html, variables }: Templat
 })
 
 // Los mismos límites que la API (api/src/lib/schemas.ts): allí un fallo es un «Datos inválidos» mudo.
-const VALID_KEY = /^[A-Za-z][A-Za-z0-9_-]{0,49}$/
 const MAX_VARIABLES = 200
 const MAX_LABEL = 100
 
@@ -33,9 +32,12 @@ const MAX_LABEL = 100
 function problemOf(keys: string[], dotted: string[] = []) {
   if (dotted.length)
     return `Campo con punto dentro de una lista: ${dotted.map((k) => `{{${k}}}`).join(', ')}. Usa un nombre sin punto, o {{../clave}} para una variable de fuera de la lista.`
-  const invalid = keys.filter((key) => !VALID_KEY.test(key))
+  const invalid = keys.filter((key) => !VARIABLE_KEY_REGEX.test(key))
   if (invalid.length)
-    return `Nombre de variable no válido: ${invalid.map((k) => `{{${k}}}`).join(', ')}. Debe empezar por letra y usar solo letras sin acentos, números, _ o - (máx. 50).`
+    return `Nombre de variable no válido: ${invalid.map((k) => `{{${k}}}`).join(', ')}. Debe empezar por letra y usar solo letras sin acentos, números, _ o -, con puntos entre palabras (máx. 50).`
+  // {{a}} y {{a.b}} a la vez: `a` no puede ser texto y objeto (la API responde 422).
+  const clash = keys.find((key) => keys.some((other) => other.startsWith(`${key}.`)))
+  if (clash) return `No se pueden usar a la vez {{${clash}}} y {{${clash}.…}}: cambia el nombre de una.`
   if (keys.length > MAX_VARIABLES)
     return `Demasiadas variables (${keys.length}; máximo ${MAX_VARIABLES}). La primera que sobra es {{${keys[MAX_VARIABLES]}}}.`
   return null

@@ -13,7 +13,7 @@ import { useState } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import { buildDummyValues } from './dummyData'
 import { FillFromJsonDialog } from './FillFromJsonDialog'
-import type { FormField, FormValues } from './formModel'
+import { formName, type FormField, type FormValues } from './formModel'
 import { ImportAlert } from './ImportAlert'
 import { hasData, type ImportProblem, type JsonImport } from './jsonImport'
 import { ListField } from './ListField'
@@ -104,13 +104,13 @@ export function DynamicForm({
         {fields
           .filter((f) => f.kind === 'value')
           .map((f) => {
-            const error = (errors[f.key] as { message?: string } | undefined)?.message
+            const error = (errors[formName(f.key)] as { message?: string } | undefined)?.message
             return (
               <label key={f.key} className="form-field">
                 <span>
                   {f.label} {f.required && <span className="req">*</span>}
                 </span>
-                <input {...register(f.key)} aria-invalid={!!error} placeholder={`{{${f.key}}}`} />
+                <input {...register(formName(f.key))} aria-invalid={!!error} placeholder={`{{${f.key}}}`} />
                 {error && <small className="error">{error}</small>}
               </label>
             )

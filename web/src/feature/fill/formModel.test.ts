@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSchema, type FormField } from './formModel'
+import { buildDefaults, buildSchema, toPdfData, type FormField } from './formModel'
 import { MAX_ROWS, MAX_TEXT, parseJsonData } from './jsonImport'
 
 const fields: FormField[] = [
@@ -33,6 +33,22 @@ describe('buildSchema', () => {
     const rows = Array.from({ length: MAX_ROWS + 1 }, () => ({ codigo: 'x' }))
     expect(buildSchema(fields).safeParse({ ...ok, cob: rows }).success).toBe(false)
     expect(buildSchema(fields, { validate: false }).safeParse({ ...ok, cob: rows }).success).toBe(false)
+  })
+})
+
+describe('claves con punto', () => {
+  const dotted: FormField[] = [{ kind: 'value', key: 'direccion.calle', label: 'Calle', required: true }]
+
+  it('el formulario no usa el punto y a la API llega la clave tal cual', () => {
+    expect(buildDefaults(dotted)).toEqual({ direccion$calle: '' })
+    const r = buildSchema(dotted).safeParse({ direccion$calle: ' Sur ' })
+    expect(r.success && r.data).toEqual({ 'direccion.calle': 'Sur' })
+    expect(toPdfData(dotted, { direccion$calle: '' })).toEqual({ 'direccion.calle': '' })
+  })
+
+  it('importa JSON con la clave con punto', () => {
+    const r = parseJsonData('{"direccion.calle":"Sur"}', dotted)
+    expect(r.ok && r.values).toEqual({ direccion$calle: 'Sur' })
   })
 })
 

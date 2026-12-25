@@ -8,7 +8,7 @@
 //    ❌ reset(json): entrarían claves ajenas, números donde se espera texto...
 //    ✅ El JSON es entrada externa (`unknown`): cada valor se comprueba antes de usarlo.
 import { labelFromKey } from '../template/types'
-import { buildSchema, type FormField, type FormValues, type ListRow } from './formModel'
+import { buildSchema, formName, type FormField, type FormValues, type ListRow } from './formModel'
 
 // Los mismos límites que la API (api/src/lib/render.ts).
 export const MAX_TEXT = 10_000
@@ -79,32 +79,33 @@ export function parseJsonData(text: string, fields: FormField[]): JsonImport {
 
   const values: FormValues = Object.fromEntries(
     fields.map((field) => {
-      const value = own(data, field.key)
-      if (field.kind === 'value') return [field.key, toText(value, field.label, [field.key])]
+      const value = own(data, field.key) // en el JSON va la clave tal cual, con su punto
+      const name = formName(field.key) //  en el formulario, sin punto
+      if (field.kind === 'value') return [name, toText(value, field.label, [name])]
 
-      if (value === undefined || value === null) return [field.key, []]
+      if (value === undefined || value === null) return [name, []]
       if (!Array.isArray(value)) {
-        problems.push({ message: `${field.label}: tipo incorrecto, se esperaba una lista`, path: [field.key] })
-        return [field.key, []]
+        problems.push({ message: `${field.label}: tipo incorrecto, se esperaba una lista`, path: [name] })
+        return [name, []]
       }
       if (value.length > MAX_ROWS) {
         problems.push({ message: `${field.label}: solo se cargaron ${MAX_ROWS} filas de ${value.length} (límite de la API)` })
       }
       const rows: ListRow[] = value.slice(0, MAX_ROWS).map((item: unknown, index) => {
-        const name = `${field.label}, fila ${index + 1}`
+        const rowName = `${field.label}, fila ${index + 1}`
         // La fila se conserva vacía: así la numeración coincide con la del JSON.
         if (!isObject(item)) {
-          problems.push({ message: `${name}: tipo incorrecto, se esperaba un objeto`, path: [field.key, index] })
+          problems.push({ message: `${rowName}: tipo incorrecto, se esperaba un objeto`, path: [name, index] })
         }
         const row = isObject(item) ? item : {}
         return Object.fromEntries(
           field.fields.map((column) => [
             column,
-            toText(own(row, column), `${name}, ${labelFromKey(column)}`, [field.key, index, column]),
+            toText(own(row, column), `${rowName}, ${labelFromKey(column)}`, [name, index, column]),
           ]),
         )
       })
-      return [field.key, rows]
+      return [name, rows]
     }),
   )
 
@@ -136,7 +137,7 @@ function missingLines(fields: FormField[], values: FormValues): string[] {
   const parsed = buildSchema(fields).safeParse(values)
   if (parsed.success) return []
   return parsed.error.issues.map(({ path: [key, row, column] }) => {
-    const field = fields.find((f) => f.key === key)
+    const field = fields.find((f) => formName(f.key) === key)
     const label = field?.label ?? String(key)
     if (row !== undefined) return `${label}, fila ${Number(row) + 1}: ${labelFromKey(String(column))}`
     return field?.kind === 'list' ? `${label}: la lista no tiene filas` : label

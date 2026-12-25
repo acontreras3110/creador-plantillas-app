@@ -116,6 +116,26 @@ describe("CRUD /api/templates", () => {
   });
 });
 
+describe("claves con punto", () => {
+  const definir = (...keys: string[]) => keys.map((key) => ({ key, label: key }));
+
+  it("se guardan y vuelven planas en dataMapping", async () => {
+    const html = `<p>${hb("direccion.calle")}</p>`;
+    const r = await list.POST(req("POST", { name: "P", html, variables: definir("direccion.calle") }));
+    expect(r.status).toBe(201);
+    expect((await r.json()).dataMapping).toEqual({ "direccion.calle": "" });
+  });
+
+  it("422 si chocan {{a}} y {{a.b}}, o si el punto está suelto", async () => {
+    const r = await list.POST(req("POST", { name: "P", html: `${hb("a")}${hb("a.b")}`, variables: definir("a", "a.b") }));
+    expect(r.status).toBe(422);
+    expect((await r.json()).detail).toContain("a la vez");
+    for (const bad of ["a.", ".a", "a..b", "a.1"]) {
+      expect((await list.POST(req("POST", { name: "P", html: "", variables: definir(bad) }))).status).toBe(422);
+    }
+  });
+});
+
 describe("required", () => {
   it("por defecto es obligatoria si no se indica", async () => {
     const r = await list.POST(
@@ -126,7 +146,7 @@ describe("required", () => {
 });
 
 describe("dataMapping", () => {
-  it("valores con \"\", listas con un elemento de ejemplo y rutas con punto anidadas", () => {
+  it("valores con \"\", listas con un elemento de ejemplo y claves con punto planas", () => {
     const html =
       `{{asegurado}} {{#if monto}}{{monto}}{{/if}} {{#ifEquals medio-pago 1}}x{{/ifEquals}}` +
       `{{#each coberturas}}{{this.codigo}} {{descripcion}} {{@index}}{{/each}}` +
@@ -137,7 +157,8 @@ describe("dataMapping", () => {
       "medio-pago": "",
       coberturas: [{ codigo: "", descripcion: "" }],
       vacia: [],
-      cliente: { nombre: "", rut: "" },
+      "cliente.nombre": "",
+      "cliente.rut": "",
     });
   });
 

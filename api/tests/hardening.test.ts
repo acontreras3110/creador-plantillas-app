@@ -63,13 +63,13 @@ describe("contaminación de Object.prototype", () => {
 
   it("buildDataMapping (filas viejas) las ignora sin contaminar", () => {
     expect(buildDataMapping(html)).toEqual({ lista: [] });
-    expect(buildDataMapping("{{a.__proto__.get}} {{b.c}}")).toEqual({ b: { c: "" } });
+    expect(buildDataMapping("{{a.__proto__.get}} {{b.c}}")).toEqual({ "b.c": "" });
     expect(Object.keys(analyzeVariables(html, { strict: false }))).toEqual([]);
     intact();
   });
 
   it("claves que existen en Object.prototype (toString, get...) son variables normales", () => {
-    expect(buildDataMapping("{{a.toString}} {{a.valueOf}}")).toEqual({ a: { toString: "", valueOf: "" } });
+    expect(buildDataMapping("{{a.toString}} {{a.valueOf}}")).toEqual({ "a.toString": "", "a.valueOf": "" });
     intact();
   });
 

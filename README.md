@@ -585,9 +585,14 @@ cd web && npm run gen:api        # regenera src/api/schema.d.ts desde /api/opena
 ```json
 "dataMapping": {
   "asegurado": "",
+  "direccion.calle": "",
   "coberturas": [{ "codigo": "", "descripcion": "" }]
 }
 ```
+
+- **Claves con punto** (`{{direccion.calle}}`): se piden como un campo más y en `data` van **planas**
+  (`"direccion.calle": "..."`, no un objeto dentro de otro). No valen dentro de un `{{#each}}`, ni usar a la vez
+  `{{a}}` y `{{a.b}}` (**422** `variable_en_conflicto`).
 
 ### Copiar la petición desde la app (Postman)
 

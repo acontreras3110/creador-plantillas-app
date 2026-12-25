@@ -2,7 +2,7 @@
 //
 // Función pura, como formModel.ts: FormField[] -> FormValues. El valor se adivina por el
 // NOMBRE del comodín (fecha, rut, monto...); si no se reconoce, texto genérico.
-import type { FormField, FormValues } from './formModel'
+import { formName, type FormField, type FormValues } from './formModel'
 
 const DUMMY_ROWS = 3
 
@@ -27,7 +27,7 @@ function dummyValue(key: string, n: number): string {
 export function buildDummyValues(fields: FormField[]): FormValues {
   return Object.fromEntries(
     fields.map((f, i) => [
-      f.key,
+      formName(f.key),
       f.kind === 'value'
         ? dummyValue(f.key, i)
         : Array.from({ length: DUMMY_ROWS }, (_, row) =>

@@ -9,7 +9,7 @@ import { isElement, keepRange, leavesIn, runsOf, splitLeaves, unwrap, wrap } fro
 // ---------- La dirección ----------
 
 // Un comodín simple = una clave válida de variable (o this.campo dentro de una lista).
-const MUSTACHE = /\{\{\s*((?:this\.)?[A-Za-z][A-Za-z0-9_-]{0,49})\s*\}\}/g
+const MUSTACHE = /\{\{\s*((?:this\.)?[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)*)\s*\}\}/g
 // Palabras de Handlebars: {{else}} o {{this}} no son datos que se puedan rellenar.
 const RESERVED = new Set('else this if unless each with log lookup ifEquals true false null undefined'.split(' '))
 const ALLOWED = new Set(['http', 'https', 'mailto', 'tel'])

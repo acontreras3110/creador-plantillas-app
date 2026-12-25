@@ -7,10 +7,10 @@ import type { components } from '../../api/schema'
  */
 export type TemplateVariable = components['schemas']['TemplateVariable']
 
-// Igual que la regex de la API: empieza por letra; letras, números, "_" y "-"; máx. 50.
+// Igual que la API: empieza por letra; letras, números, "_", "-" y puntos entre palabras; máx. 50.
 // Se aceptan guiones y mayúsculas porque las claves deben coincidir EXACTAMENTE con los
 // datos que llegan (p. ej. "tipo-poliza"): renombrarlas rompería el reemplazo.
-export const VARIABLE_KEY_REGEX = /^[A-Za-z][A-Za-z0-9_-]{0,49}$/
+export const VARIABLE_KEY_REGEX = /^(?=.{1,50}$)[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/
 
 /**
  * "Nombre del cliente" -> "nombre_del_cliente"; "Año 2024" -> "ano_2024".
@@ -30,6 +30,6 @@ export function keyFromLabel(label: string): string {
 
 /** "cliente_nombre" -> "Cliente nombre" (etiqueta por defecto de un comodín importado). */
 export function labelFromKey(key: string): string {
-  const text = key.replace(/_/g, ' ')
+  const text = key.replace(/[_.]/g, ' ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }

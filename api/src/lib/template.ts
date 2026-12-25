@@ -313,7 +313,21 @@ export function analyzeVariables(html: string, { strict = true } = {}): Map<stri
   };
 
   visit(program, null);
+  if (strict) rejectConflicts(found);
   return found;
+}
+
+/** {{a}} y {{a.b}} a la vez: `a` no puede ser texto (o lista) y objeto. */
+function rejectConflicts(found: Map<string, unknown>) {
+  for (const key of found.keys()) {
+    const parts = key.split(".");
+    for (let i = 1; i < parts.length; i++) {
+      const prefix = parts.slice(0, i).join(".");
+      if (found.has(prefix)) {
+        throw new HttpError(422, `No se pueden usar a la vez {{${prefix}}} y {{${key}}}: cambia el nombre de una`, "variable_en_conflicto");
+      }
+    }
+  }
 }
 
 /** Claves de primer nivel usadas (sin repetir, en orden de aparición). */
@@ -343,7 +357,8 @@ export function buildDataMapping(html: string): DataMapping {
   const mapping: DataMapping = {};
   for (const [key, fields] of analyzeVariables(html, { strict: false })) {
     if (fields === null) {
-      setPath(mapping, key);
+      // Plana ("direccion.calle"), igual que la espera `data` al generar.
+      mapping[key] = "";
     } else {
       const item: DataMapping = {};
       fields.forEach((f) => setPath(item, f));

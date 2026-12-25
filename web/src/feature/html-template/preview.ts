@@ -49,7 +49,15 @@ function highlight(html: string) {
 function buildMarkerData(variables: DetectedVariable[]) {
   const data: Record<string, unknown> = {}
   for (const v of variables) {
-    data[v.key] =
+    // "direccion.calle": Handlebars busca direccion -> calle, así que se anida.
+    const parts = v.key.split('.')
+    const last = parts.pop()!
+    let node = data
+    for (const part of parts) {
+      if (!Object.hasOwn(node, part) || typeof node[part] !== 'object') node[part] = {}
+      node = node[part] as Record<string, unknown>
+    }
+    node[last] =
       v.kind === 'value'
         ? marker(v.key)
         : [Object.fromEntries(v.fields.map((f) => [f, marker(`${v.key}.${f}`)]))]

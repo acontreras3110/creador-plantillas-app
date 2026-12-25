@@ -3,9 +3,11 @@ import { MAX_PDF_MB } from "./pdfExtractInput";
 
 // Empieza por letra; letras, números, "_" y "-" (válido en Handlebars y seguro en un
 // atributo HTML). Se aceptan guiones/mayúsculas para coincidir con los datos de origen.
+// El punto separa tramos ("direccion.calle") y cada tramo empieza por letra.
 export const VariableKey = z
   .string()
-  .regex(/^[A-Za-z][A-Za-z0-9_-]{0,49}$/, "Clave inválida (letras, números, _ o -; máx. 50)");
+  .max(50, "Clave demasiado larga (máx. 50)")
+  .regex(/^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$/, "Clave inválida (letras, números, _ o -, puntos entre palabras)");
 
 export const TemplateVariable = z.object({
   key: VariableKey,

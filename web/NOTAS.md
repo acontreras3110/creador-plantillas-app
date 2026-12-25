@@ -1074,3 +1074,9 @@ con el teclado; estrecha a <700px (nombre y botón a ancho completo).
 - **`lib/useMenuKeys.ts`:** el teclado del «menu button» (foco inicial, flechas, Inicio/Fin, Escape, Tab) vive en un hook junto a `useDismiss`; lo usan `UserMenu` y `BarMoreMenu`.
 - **Menores:** `MAX_INPUT_IMAGE_BYTES` ya no se exporta; `Destination` se importa de `SaveDestination` (sin re-export en `TemplateBar`);
   `ConditionForm` recibe `onInsert={insertAndClose}`. `pane()` conserva el `TOOLS.find` del `label`: pasarlo a mano en 7 llamadas duplicaría las etiquetas.
+
+## Claves con punto (`{{direccion.calle}}`)
+- ❌ `register('direccion.calle')`: React Hook Form lee el punto como ruta y crea `{ direccion: { calle } }`; la API espera la clave plana.
+- ✅ `formName(key)` cambia el punto por `$` dentro del formulario y `buildSchema` (`.transform`) lo devuelve antes de enviar.
+- La vista previa del editor anida los marcadores, porque Handlebars sí busca `direccion` -> `calle`.
+- **Para probar:** plantilla con `{{direccion.calle}}` → guardar → «Rellenar» → en la pestaña «Postman» la clave sale con punto.
