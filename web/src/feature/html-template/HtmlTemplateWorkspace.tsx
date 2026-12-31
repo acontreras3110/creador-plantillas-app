@@ -408,6 +408,21 @@ export function HtmlTemplateWorkspace({ templateId, local, initial, edits, onOpe
             ? readyFolder && (isDirty || templateId !== null)
             : (isDirty || local !== undefined) && name.trim() !== '' && !tooBig)
         }
+        blockedReason={
+          !analysis.ok
+            ? 'Corrige los errores de la plantilla para guardarla.'
+            : destination === 'local'
+              ? readyFolder
+                ? null
+                : 'Elige una carpeta o permite el acceso para guardar.'
+              : tooBig
+                ? 'La plantilla es demasiado grande para guardarla.'
+                : name.trim() === ''
+                  ? templateId === null && !local
+                    ? 'Escribe un nombre para crear la plantilla y poder rellenarla.'
+                    : 'Escribe un nombre para guardar.'
+                  : null
+        }
         isSaving={save.isPending || saveFile.isPending}
         saveError={
           save.error?.message ?? saveFile.error?.message ?? remove.error?.message ?? null

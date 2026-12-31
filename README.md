@@ -382,7 +382,7 @@ Cada plantilla puede ir en una categoría con niveles: `poliza > renovacion > cl
 - **Insertar / Importar** (`InsertMenu.tsx`): junto a las vistas, agrupa **Imagen**, **Importar Word / PDF**
   e **Importar HTML**.
 - **Zoom y móvil:** **Ajustar** adapta la hoja al ancho (por defecto en pantallas de hasta 700 px). En móvil la
-  barra de formato se desliza en una fila y el panel de variables queda debajo del documento.
+  barra de formato muestra lo básico y el resto tras «Más», el destino y la categoría se pliegan y el panel de variables queda debajo del documento.
 - **Panel:** dos grupos, **Insertar** (variables, lista, imagen, condición) y **Página** (encabezado y pie,
   tamaño y márgenes, marca de agua). Cada variable tiene un interruptor obligatoria / opcional.
 - **Sangría** (`indent.ts`, botones de sangría o **Tab / Shift+Tab**): en párrafos, títulos y cajas, `margin-left` en

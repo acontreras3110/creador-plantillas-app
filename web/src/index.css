@@ -83,6 +83,14 @@ main button.primary {
   font-weight: 600;
 }
 
+/* Apagado pero legible: sin opacidad (texto blanco sobre lila claro no se leía). */
+main button.primary:disabled {
+  opacity: 1;
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--muted);
+}
+
 main button.primary:hover:not(:disabled) {
   background: var(--primary-hover);
 }
@@ -246,7 +254,7 @@ main .header-end .user-menu-list button[aria-current='true'] {
 /* ---------- Layout: panel | editor ---------- */
 .html-workspace {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr); /* barra de iconos; la hoja gana el resto */
+  grid-template-columns: 80px minmax(0, 1fr); /* barra de herramientas; la hoja gana el resto */
   gap: 16px;
   align-items: start;
 }
@@ -513,6 +521,28 @@ main .design-format button {
   width: 1px;
   margin: 0 2px;
   background: var(--border);
+}
+
+main .design-format .format-more {
+  display: none;
+}
+
+/* Pantalla estrecha: a la vista lo básico (deshacer y estilo de texto); el resto, tras «Más». */
+@media (max-width: 700px) {
+  .design-format:not(.expanded) .format-group:not(.format-main) {
+    display: none;
+  }
+
+  .format-group + .format-group::before {
+    display: none;
+  }
+
+  main .design-format .format-more {
+    display: inline-flex;
+    margin-left: auto;
+    padding: 0 10px;
+    font-size: 0.85rem;
+  }
 }
 
 /* El Zoom del editor, en la esquina de la mesa. */
@@ -869,6 +899,18 @@ main .variable-required[aria-checked='true'] {
 
 .bar-row-sub {
   gap: 6px 16px;
+}
+
+/* Por qué el botón principal está apagado. */
+.save-blocked {
+  margin: 0;
+  font-size: 0.85rem;
+  text-align: right;
+}
+
+/* Solo en pantalla pequeña (ver max-width: 500px). */
+main .bar-toggle {
+  display: none;
 }
 
 .field-label {
@@ -1443,9 +1485,11 @@ main .result-tabs button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
+  flex-direction: column;
+  gap: 2px;
+  width: 72px;
+  min-height: 44px;
+  padding: 4px 0;
   font-size: 1.1rem;
   border-radius: var(--radius);
   border-color: transparent;
@@ -1461,6 +1505,11 @@ main .result-tabs button {
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent);
+}
+
+.rail-label {
+  font-size: 0.65rem;
+  line-height: 1.2;
 }
 
 .rail-sep {
@@ -1546,20 +1595,6 @@ main .result-tabs button {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Barra de formato en UNA fila que se desliza: el scroll es suyo, no de la página.
-     No recorta menús: sus desplegables y el selector de color son nativos. */
-  .design-format {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-  }
-
-  .format-group {
-    flex-shrink: 0;
-    flex-wrap: nowrap;
-  }
-
   /* La mesa crece con la hoja (ajustada al ancho) en vez de dejar gris de sobra. */
   .preview-desk {
     height: auto;
@@ -1572,25 +1607,40 @@ main .result-tabs button {
   }
 }
 
-/* Dedo o pantalla pequeña: objetivos de 40px. */
+/* Dedo o pantalla pequeña: objetivos de 44px. */
 @media (pointer: coarse), (max-width: 700px) {
+  main button,
+  main select,
+  main input:not([type='range'], [type='checkbox'], [type='radio'], [type='file']),
+  main .template-picker > summary,
+  main .more-menu > summary,
+  .segmented span {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  main button,
+  main .help-trigger {
+    min-width: 44px;
+  }
+
+  main .help-trigger {
+    height: 44px;
+  }
+
   main .design-format button {
-    min-width: 40px;
-    height: 40px;
+    min-width: 44px;
+    height: 44px;
   }
 
   main .design-format select,
   main .design-format input.format-size,
   main .design-format input.format-color {
-    height: 40px;
+    height: 44px;
   }
 
   main .design-format input.format-color {
-    width: 40px;
-  }
-
-  main .insert-list.open > button {
-    min-height: 44px;
+    width: 44px;
   }
 }
 
@@ -1661,6 +1711,20 @@ main .result-tabs button {
 
   .template-bar .bar-row > .primary {
     flex: 1 1 auto;
+  }
+
+  /* Opciones de guardado plegadas: el editor queda más arriba. */
+  main .bar-toggle {
+    display: block;
+    text-align: left;
+  }
+
+  .template-bar .bar-row-sub:not(.open) {
+    display: none;
+  }
+
+  .save-blocked {
+    text-align: left;
   }
 
   .help-popover-body {

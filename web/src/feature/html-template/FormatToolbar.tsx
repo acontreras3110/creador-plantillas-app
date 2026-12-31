@@ -77,10 +77,11 @@ export function FormatToolbar({ format, onAction, getRange, onLink }: FormatTool
 
   const knownFont = FONTS.some((f) => f.name === format.font)
   const knownHeight = LINE_HEIGHTS.includes(format.lineHeight)
+  const [expanded, setExpanded] = useState(false) // solo se nota en pantalla estrecha
 
   return (
-    <div className="design-format" role="toolbar" aria-label="Formato">
-      <div className="format-group">
+    <div className={`design-format${expanded ? ' expanded' : ''}`} role="toolbar" aria-label="Formato">
+      <div className="format-group format-main">
         <FormatButton label="Deshacer" title="Deshacer (Ctrl+Z)" onClick={() => onAction({ type: 'history', direction: -1 })}>
           <Icon name="undo" />
         </FormatButton>
@@ -155,7 +156,7 @@ export function FormatToolbar({ format, onAction, getRange, onLink }: FormatTool
         </span>
       </div>
 
-      <div className="format-group">
+      <div className="format-group format-main">
         <FormatButton
           label="Negrita"
           title="Negrita (Ctrl+B)"
@@ -252,6 +253,10 @@ export function FormatToolbar({ format, onAction, getRange, onLink }: FormatTool
           <Icon name="pageBreak" />
         </FormatButton>
       </div>
+
+      <button type="button" className="format-more" aria-expanded={expanded} onClick={() => setExpanded((now) => !now)}>
+        {expanded ? 'Menos ▴' : 'Más ▾'}
+      </button>
     </div>
   )
 }
