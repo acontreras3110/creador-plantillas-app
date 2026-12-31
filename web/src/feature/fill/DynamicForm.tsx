@@ -110,7 +110,7 @@ export function DynamicForm({
                 <span>
                   {f.label} {f.required && <span className="req">*</span>}
                 </span>
-                <input {...register(f.key)} aria-invalid={!!error} placeholder={`{{${f.key}}}`} />
+                <input {...register(f.key)} aria-invalid={!!error} />
                 {error && <small className="error">{error}</small>}
               </label>
             )

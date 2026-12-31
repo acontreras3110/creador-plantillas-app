@@ -825,6 +825,27 @@ main .variable-required[aria-checked='true'] {
   gap: 8px;
 }
 
+.image-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.image-group > span {
+  margin-right: 4px;
+}
+
+main .image-size button[aria-pressed='true'] {
+  background: var(--card);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+main .image-remove {
+  margin-left: auto;
+}
+
 .image-size .toolbar-sep {
   align-self: stretch; /* con align-items:center medía 0 de alto */
 }
@@ -1080,6 +1101,7 @@ main .bar-toggle {
 
 /* ---------- Zona de soltar archivos (FilePicker) ---------- */
 .drop-zone {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1108,8 +1130,17 @@ main .bar-toggle {
   background: var(--accent-soft);
 }
 
+/* El input nativo se oculta a la vista, no al teclado: toda la caja es su <label>. */
 .drop-zone input[type='file'] {
-  width: min(100%, 290px); /* con el ancho por defecto, Chrome corta «Ningún archivo…» */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.drop-zone:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .drop-zone[data-filled='true'] {
@@ -1303,12 +1334,9 @@ main .form-submit button.primary {
 }
 
 .result-tabs.view-tabs {
-  flex-wrap: nowrap;
+  flex-wrap: wrap; /* ❌ nowrap + scroll: «Postman» quedaba cortada */
   gap: 6px;
   margin-bottom: 8px;
-  padding-bottom: 2px;
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 
 main .result-tabs button {

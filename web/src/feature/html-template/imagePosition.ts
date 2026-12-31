@@ -4,9 +4,34 @@
 export type Align = 'left' | 'center' | 'right'
 
 export function alignImage(img: HTMLImageElement, align: Align) {
+  img.style.float = '' // deja de estar al lado del texto
   img.style.display = 'block'
   img.style.marginLeft = align === 'left' ? '0' : 'auto'
   img.style.marginRight = align === 'right' ? '0' : 'auto'
+}
+
+/** La imagen queda a un lado (`side`) y el texto en el otro. */
+export function wrapImage(img: HTMLImageElement, side: 'left' | 'right') {
+  const box = img.closest<HTMLElement>('[data-pdf-header], [data-pdf-footer]')
+  // Un float solo rodea lo que viene DESPUÉS de él: va al principio de su caja o de su párrafo.
+  // Suelta en el cuerpo, se queda donde está y la rodea lo que sigue.
+  ;(box ?? img.closest('p, h1, h2, h3, h4, h5, h6, li, td, th'))?.prepend(img)
+  img.style.float = side
+  img.style.display = ''
+  img.style.margin = side === 'left' ? '0 12px 8px 0' : '0 0 8px 12px'
+  // Que un <img> grande no ocupe todo el ancho y deje el texto debajo.
+  if (!img.style.width) img.style.width = '25%'
+  if (!box) return
+  box.style.display = 'flow-root' // la caja crece hasta cubrir la imagen
+  box.style.textAlign = side === 'left' ? 'right' : 'left'
+}
+
+/** Dónde está la imagen ahora (para marcar el botón activo). */
+export function readPlace(img: HTMLImageElement): { align: Align; beside: boolean } {
+  const { float, marginLeft, marginRight } = img.style
+  if (float === 'left' || float === 'right') return { align: float, beside: true }
+  const align = marginLeft === 'auto' ? (marginRight === 'auto' ? 'center' : 'right') : 'left'
+  return { align, beside: false }
 }
 
 // Elementos que admiten una imagen como un bloque más.
