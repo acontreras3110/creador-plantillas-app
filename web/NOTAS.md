@@ -1074,3 +1074,12 @@ con el teclado; estrecha a <700px (nombre y botón a ancho completo).
 - **`lib/useMenuKeys.ts`:** el teclado del «menu button» (foco inicial, flechas, Inicio/Fin, Escape, Tab) vive en un hook junto a `useDismiss`; lo usan `UserMenu` y `BarMoreMenu`.
 - **Menores:** `MAX_INPUT_IMAGE_BYTES` ya no se exporta; `Destination` se importa de `SaveDestination` (sin re-export en `TemplateBar`);
   `ConditionForm` recibe `onInsert={insertAndClose}`. `pane()` conserva el `TOOLS.find` del `label`: pasarlo a mano en 7 llamadas duplicaría las etiquetas.
+
+## Mejoras de diseño del editor
+
+- Barra de formato: en pantalla estrecha se ve deshacer y estilo de texto; el resto, tras «Más» (❌ una fila con scroll: se cortaba; ❌ todo envuelto: tapaba el documento).
+- `blockedReason`: el motivo por el que «Crear/Guardar» está apagado se ve como texto (❌ botón apagado sin explicación).
+- `button.primary:disabled`: sin opacidad, para que el texto se lea.
+- Barra lateral: etiqueta corta bajo cada icono (el `aria-label` la contiene).
+- ≤500px: destino y categoría se pliegan tras un botón.
+- Táctil o ≤700px: controles de al menos 44px.

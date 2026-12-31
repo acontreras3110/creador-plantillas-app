@@ -39,14 +39,14 @@ type HtmlVariablePanelProps = {
 
 // Herramientas del panel. En pantalla ancha cada una es un icono de la barra; en estrecha se ve todo apilado.
 const TOOLS = [
-  { id: 'variables', label: 'Variables', icon: 'tag', group: 'insert' },
-  { id: 'list', label: 'Nueva lista', icon: 'table', group: 'insert' },
-  { id: 'image', label: 'Imagen', icon: 'image', group: 'insert' },
-  { id: 'condition', label: 'Condición (si / si no)', icon: 'branch', group: 'insert' },
-  { id: 'header', label: 'Encabezado y pie', icon: 'headerFooter', group: 'page' },
-  { id: 'margins', label: 'Tamaño y márgenes', icon: 'ruler', group: 'page' },
-  { id: 'watermark', label: 'Marca de agua', icon: 'drop', group: 'page' },
-] as const satisfies readonly { id: string; label: string; icon: IconName; group: 'insert' | 'page' }[]
+  { id: 'variables', label: 'Variables', short: 'Variables', icon: 'tag', group: 'insert' },
+  { id: 'list', label: 'Nueva lista', short: 'Lista', icon: 'table', group: 'insert' },
+  { id: 'image', label: 'Imagen', short: 'Imagen', icon: 'image', group: 'insert' },
+  { id: 'condition', label: 'Condición (si / si no)', short: 'Condición', icon: 'branch', group: 'insert' },
+  { id: 'header', label: 'Encabezado y pie', short: 'Encabezado', icon: 'headerFooter', group: 'page' },
+  { id: 'margins', label: 'Tamaño y márgenes', short: 'Márgenes', icon: 'ruler', group: 'page' },
+  { id: 'watermark', label: 'Marca de agua', short: 'Marca', icon: 'drop', group: 'page' },
+] as const satisfies readonly { id: string; label: string; short: string; icon: IconName; group: 'insert' | 'page' }[]
 
 type ToolId = (typeof TOOLS)[number]['id']
 
@@ -188,6 +188,8 @@ export function HtmlVariablePanel({
                 onClick={() => setActive((now) => (now === t.id ? null : t.id))}
               >
                 <Icon name={t.icon} />
+                {/* El nombre accesible (aria-label) contiene este texto visible. */}
+                <span className="rail-label">{t.short}</span>
               </button>
             </span>
           ))}

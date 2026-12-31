@@ -10,7 +10,7 @@
 // pide por su cuenta es la LISTA de plantillas: solo esta barra la usa -> la query vive
 // aquí (colocation). Si otro componente la necesitara, useTemplates() devuelve la MISMA
 // caché: no se duplica la petición.
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { allPaths, buildTree, toText } from './folders'
 import { useTemplates } from './queries'
 import { TemplatePicker } from './TemplatePicker'
@@ -26,6 +26,7 @@ type TemplateBarProps = {
   onFolderChange: (folder: string) => void
   isDirty: boolean
   canSave: boolean
+  blockedReason: string | null // por qué no se puede guardar (se muestra bajo el botón)
   isSaving: boolean
   saveError: string | null
   onSave: () => void
@@ -52,6 +53,7 @@ export function TemplateBar({
   onFolderChange,
   isDirty,
   canSave,
+  blockedReason,
   isSaving,
   saveError,
   onSave,
@@ -70,6 +72,7 @@ export function TemplateBar({
   localCard,
 }: TemplateBarProps) {
   const templates = useTemplates()
+  const [showOptions, setShowOptions] = useState(false) // solo se nota en pantalla pequeña
   const tree = buildTree(templates.data ?? []) // DERIVADO de la lista
 
   // Origen: dónde está hoy el documento. Destino: a dónde lo mandará el botón principal.
@@ -192,8 +195,20 @@ export function TemplateBar({
         <BarMoreMenu items={menuItems} />
       </div>
 
+      {!canSave && !isSaving && blockedReason && <p className="muted save-blocked">{blockedReason}</p>}
+
+      <button
+        type="button"
+        className="bar-toggle"
+        aria-expanded={showOptions}
+        aria-controls="bar-options"
+        onClick={() => setShowOptions((now) => !now)}
+      >
+        Se guarda en {destination === 'db' ? 'la aplicación' : 'una carpeta'} · Opciones {showOptions ? '▴' : '▾'}
+      </button>
+
       {/* Segunda línea: dónde se guarda y categoría. */}
-      <div className="bar-row bar-row-sub">
+      <div id="bar-options" className={`bar-row bar-row-sub${showOptions ? ' open' : ''}`}>
         <SaveDestination value={destination} onChange={onDestinationChange} folderSupported={folderSupported} />
         {/* <datalist>: sugiere las categorías que ya existen, pero deja escribir una nueva. */}
         <label className="category-field">
