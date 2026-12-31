@@ -1,5 +1,5 @@
 // Zona para elegir un archivo: toda la caja es la <label> del input nativo (clic en cualquier sitio)
-// y además se puede arrastrar y soltar encima. El input sigue visible y enfocable con el teclado.
+// y además se puede arrastrar y soltar encima. El input no se ve, pero sigue enfocable con el teclado.
 // La validación real (tipo, tamaño, cabecera) la hace quien recibe el archivo; aquí solo se elige.
 import { useId, useState } from 'react'
 import { Icon } from '../../lib/Icon'

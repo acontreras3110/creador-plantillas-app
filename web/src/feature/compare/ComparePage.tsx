@@ -109,6 +109,7 @@ export function ComparePage() {
               <button type="button" className="primary" onClick={start} disabled={!fileA || !fileB || running}>
                 Comparar
               </button>
+              {(!fileA || !fileB) && <span className="muted">Elige los dos PDF para comparar.</span>}
               {running && (
                 <button type="button" onClick={cancel}>
                   Cancelar

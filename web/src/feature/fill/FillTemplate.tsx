@@ -117,15 +117,14 @@ function FillSession({ source, origin, fields, pdf, save, view, onViewChange, ac
         <p className="muted">
           {origin === null ? (
             <>
-              Formulario generado desde la versión <strong>guardada</strong> de «{source.name}»
+              Versión <strong>guardada</strong> de «{source.name}»
             </>
           ) : (
             <>
-              Formulario generado desde el archivo <strong>{origin}</strong>, tal como lo abriste o guardaste por última vez (no se sube
-              a la base de datos)
+              Archivo <strong>{origin}</strong> (no se sube)
             </>
           )}{' '}
-          ({plural(fields.length, 'variable')}). Los cambios sin guardar del editor no aparecen aquí.
+          · {plural(fields.length, 'variable')}
         </p>
         <DynamicForm
           form={form}

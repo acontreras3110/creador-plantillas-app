@@ -1083,3 +1083,10 @@ con el teclado; estrecha a <700px (nombre y botón a ancho completo).
 - Barra lateral: etiqueta corta bajo cada icono (el `aria-label` la contiene).
 - ≤500px: destino y categoría se pliegan tras un botón.
 - Táctil o ≤700px: controles de al menos 44px.
+
+## Mejoras de diseño: formulario y utilidades
+
+- Pestañas del resultado: envuelven en otra línea (❌ scroll horizontal).
+- `FilePicker`: input nativo oculto a la vista y enfocable; foco visible en la caja.
+- «Comparar»: texto visible con lo que falta.
+- Formulario: sin `{{clave}}` como placeholder e introducción en una línea.
