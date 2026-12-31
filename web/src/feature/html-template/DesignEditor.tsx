@@ -26,7 +26,7 @@ import {
 } from './designDoc'
 import { createHistory, type DesignHistory } from './designHistory'
 import { FormatToolbar, type FormatAction } from './FormatToolbar'
-import { alignImage, moveImage, type Align } from './imagePosition'
+import { alignImage, moveImage, readPlace, wrapImage, type Align } from './imagePosition'
 import { changeIndent } from './indent'
 import { removeLink, setLink } from './link'
 import { LinkDialog, type LinkDialogHandle } from './LinkDialog'
@@ -74,10 +74,14 @@ const DESIGN_CSS = `<style data-design-ui>
   [no-print-layout] { display: none !important; }
   body[contenteditable] { outline: none; caret-color: #d0021b; }
   [data-pdf-header], [data-pdf-footer] { outline: 1px dashed #c9a400; outline-offset: -1px; min-height: 1.5em; }
-  [data-pdf-header]::before, [data-pdf-footer]::before { float: left; font: 10px/1.5 system-ui, sans-serif;
-    background: #c9a400; color: #fff; padding: 0 5px; border-radius: 3px; }
-  [data-pdf-header]::before { content: "Encabezado"; }
-  [data-pdf-footer]::before { content: "Pie de página"; }
+  /* La etiqueta va FUERA de la caja (❌ float: empujaba el texto y lo desordenaba). */
+  [data-pdf-header], [data-pdf-footer] { position: relative; display: flow-root; }
+  [data-pdf-header] { margin-bottom: 18px; }
+  [data-pdf-footer] { margin-top: 18px; }
+  [data-pdf-header]::before, [data-pdf-footer]::before { position: absolute; right: 0; font: 10px/1.5 system-ui, sans-serif;
+    background: #c9a400; color: #fff; padding: 0 5px; border-radius: 3px; text-align: left; }
+  [data-pdf-header]::before { content: "Encabezado"; top: 100%; }
+  [data-pdf-footer]::before { content: "Pie de página"; bottom: 100%; }
   img { cursor: pointer; }
   img[data-design-selected] { outline: 3px solid #6b8afd; outline-offset: 1px; }
 </style>`
@@ -111,6 +115,8 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   const imageRef = useRef<HTMLImageElement | null>(null)
   const linkRef = useRef<LinkDialogHandle>(null)
   const [imageWidth, setImageWidth] = useState<number | null>(null)
+  const [imageInBox, setImageInBox] = useState(false) // ¿la imagen está en el encabezado o el pie?
+  const [imagePlace, setImagePlace] = useState<{ align: Align; beside: boolean }>({ align: 'left', beside: false })
 
   // "Latest ref": los listeners del iframe se registran UNA vez por carga; si leyeran
   // `onChange` directamente, usarían la versión de ese render (stale closure). Con una
@@ -281,6 +287,8 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
     imageRef.current = img
     img?.setAttribute('data-design-selected', '')
     setImageWidth(img ? widthPercent(img) : null)
+    setImageInBox(!!img?.closest('[data-pdf-header], [data-pdf-footer]'))
+    if (img) setImagePlace(readPlace(img))
   }
 
   function resizeImage(percent: number) {
@@ -296,12 +304,16 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
   }
 
   // Alinear o mover: cambia el DOM del iframe (no el estado de React) y se avisa al padre.
-  function placeImage(change: Align | -1 | 1) {
+  // `beside` = con el texto al lado.
+  function placeImage(change: Align | -1 | 1, beside = false) {
     const img = imageRef.current
     if (!img?.isConnected || isStale()) return selectImage(null)
     checkpoint()
-    if (typeof change === 'string') alignImage(img, change)
-    else moveImage(img, change)
+    if (typeof change !== 'string') moveImage(img, change)
+    else if (beside && change !== 'center') wrapImage(img, change)
+    else alignImage(img, change)
+    setImagePlace(readPlace(img))
+    setImageWidth(widthPercent(img))
     img.scrollIntoView({ block: 'nearest' })
     fitHeight(img.ownerDocument)
     scheduleSync()
@@ -485,9 +497,14 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
     else if (!makeRoomForBlock(doc, range)) return UNSAFE_INSERT
     // Una imagen cambia el alto del documento cuando termina de decodificarse: ajustar el iframe.
     template.content.querySelectorAll('img').forEach((img) =>
-      img.addEventListener('load', () => setHeight(Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight)), {
-        once: true,
-      }),
+      img.addEventListener(
+        'load',
+        () => {
+          setHeight(Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight))
+          if (img.isConnected) selectImage(img) // recién subida: sus opciones quedan a la vista
+        },
+        { once: true },
+      ),
     )
     range.insertNode(template.content)
     if (lastNode) {
@@ -527,30 +544,54 @@ export function DesignEditor({ html, onChange, onPendingChange, ref, onFocus }: 
       <LinkDialog ref={linkRef} getRange={currentRange} onAction={runAction} />
 
       {imageWidth !== null && (
-        <div className="image-size" role="toolbar" aria-label="Tamaño de la imagen">
+        // ❌ Antes: 13 botones seguidos sin agrupar. ✅ Ahora: tamaño, posición y quitar.
+        <div className="image-size" role="toolbar" aria-label="Imagen seleccionada">
           <label>
-            Ancho de la imagen
+            Tamaño
             <input type="range" min={5} max={100} value={imageWidth} onChange={(e) => resizeImage(Number(e.target.value))} />
+            <output>{imageWidth}%</output>
           </label>
-          <output>{imageWidth}%</output>
-          {[25, 50, 75, 100].map((p) => (
-            <button key={p} type="button" onClick={() => resizeImage(p)}>
-              {p}%
-            </button>
-          ))}
           <span className="toolbar-sep" />
-          <button type="button" onClick={() => placeImage('left')}>Izquierda</button>
-          <button type="button" onClick={() => placeImage('center')}>Centro</button>
-          <button type="button" onClick={() => placeImage('right')}>Derecha</button>
-          <button type="button" onClick={() => placeImage(-1)}>
-            <Icon name="arrowUp" /> Subir
-          </button>
-          <button type="button" onClick={() => placeImage(1)}>
-            <Icon name="arrowDown" /> Bajar
-          </button>
-          <span className="toolbar-sep" />
-          <button type="button" onClick={removeImage}>
-            Quitar imagen
+          <div className="image-group" role="group" aria-label="Posición de la imagen">
+            <span>Posición</span>
+            {(
+              [
+                ['left', 'Izquierda'],
+                ['center', 'Centro'],
+                ['right', 'Derecha'],
+              ] as const
+            ).map(([align, label]) => (
+              <button
+                key={align}
+                type="button"
+                aria-pressed={imagePlace.align === align}
+                disabled={imagePlace.beside && align === 'center'}
+                onClick={() => placeImage(align, imagePlace.beside)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <label title="La imagen queda a un lado y el texto en el otro">
+            <input
+              type="checkbox"
+              checked={imagePlace.beside}
+              onChange={(e) => placeImage(imagePlace.align === 'right' ? 'right' : 'left', e.target.checked)}
+            />
+            Texto al lado
+          </label>
+          {!imageInBox && (
+            <div className="image-group" role="group" aria-label="Mover la imagen">
+              <button type="button" aria-label="Subir" title="Subir un bloque" onClick={() => placeImage(-1)}>
+                <Icon name="arrowUp" />
+              </button>
+              <button type="button" aria-label="Bajar" title="Bajar un bloque" onClick={() => placeImage(1)}>
+                <Icon name="arrowDown" />
+              </button>
+            </div>
+          )}
+          <button type="button" className="image-remove" onClick={removeImage}>
+            <Icon name="trash" /> Quitar
           </button>
         </div>
       )}

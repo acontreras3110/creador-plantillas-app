@@ -825,6 +825,27 @@ main .variable-required[aria-checked='true'] {
   gap: 8px;
 }
 
+.image-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.image-group > span {
+  margin-right: 4px;
+}
+
+main .image-size button[aria-pressed='true'] {
+  background: var(--card);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+main .image-remove {
+  margin-left: auto;
+}
+
 .image-size .toolbar-sep {
   align-self: stretch; /* con align-items:center medía 0 de alto */
 }

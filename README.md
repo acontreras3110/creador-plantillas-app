@@ -422,7 +422,8 @@ Cada plantilla puede ir en una categoría con niveles: `poliza > renovacion > cl
   `{{#ifEquals nota 1}}A{{else ifEquals nota 2}}B{{else}}C{{/ifEquals}}`. La vista previa del editor muestra
   todas las ramas; **Rellenar formulario** muestra solo la que corresponde al dato.
 - **Tamaño y posición de imagen**: en **Diseño**, clic en la imagen → barra con ancho (5–100 %),
-  izquierda/centro/derecha, subir/bajar un bloque (`imagePosition.ts`) y **Quitar imagen**.
+  izquierda/centro/derecha, **Texto al lado** (la imagen flota y el texto la rodea, también en el encabezado y el
+  pie), subir/bajar un bloque (`imagePosition.ts`) y **Quitar**. Al subir una imagen queda seleccionada.
 - **Imágenes** (`images.ts`, `ImageTools.tsx`): el botón **Imagen** del menú **Insertar / Importar** (o la sección **Imagen** del panel) inserta el archivo **dentro** del HTML
   (`data:`), porque el PDF se genera sin red. Las grandes se reducen a 1600 px (máx. ~500 KB cada una) y la
   plantilla completa admite hasta 3 MB. Si hay imágenes por URL, un aviso permite sustituirlas por el archivo.
