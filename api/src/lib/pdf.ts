@@ -1,6 +1,6 @@
 import { chromium, type Browser, type BrowserContext } from "playwright";
 import { inLambda } from "./env";
-import { marginCss, marginTemplate, reservedMargin, splitHeaderFooter } from "./headerFooter";
+import { addMarginCss, marginCss, marginTemplate, reservedMargin, splitHeaderFooter } from "./headerFooter";
 import { HttpError } from "./http";
 import { log, outsideRequest } from "./logger";
 import { semaphore } from "./semaphore";
@@ -113,10 +113,7 @@ async function printPage(context: BrowserContext, html: string, timeoutMs: numbe
   const top = await measure(header, headerTemplate);
   const bottom = await measure(footer, footerTemplate);
 
-  const css = marginCss(top, bottom, margins); // al final: gana a los estilos de la plantilla
-  await page.setContent(body.includes("</body>") ? body.replace("</body>", () => `${css}</body>`) : body + css, {
-    waitUntil: "load",
-  });
+  await page.setContent(addMarginCss(body, marginCss(top, bottom, margins)), { waitUntil: "load" });
   return page.pdf({ ...FORMAT, displayHeaderFooter: true, headerTemplate, footerTemplate });
 }
 function generate(html: string, timeoutMs: number, signal: AbortSignal | undefined, onStart: (queueMs: number) => void) {

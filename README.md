@@ -409,7 +409,8 @@ Cada plantilla puede ir en una categoría con niveles: `poliza > renovacion > cl
   Cambia el ancho del editor y de las vistas previas, y el tamaño del PDF (`@page { size }`).
 - **Márgenes de la hoja** (`margins.ts`, `MarginsSection.tsx`): arriba, abajo, izquierda y derecha (0–5 cm).
   Se guardan en el HTML como `<style data-pdf-margins>` con `@page`, así valen en todas las páginas. Si el
-  encabezado o el pie necesitan más alto que el margen, manda su alto. No sirven para un PDF importado como imagen.
+  encabezado o el pie necesitan más alto que el margen, manda su alto (la API pone su `@page` antes y
+  después de la plantilla, porque Chromium respeta el primer `!important`). No sirven para un PDF importado como imagen.
 - **Salto de página** (`pageBreak.ts`): botón **Insertar salto de página** de la barra de la vista Diseño. Parte el párrafo en el
   cursor; en pantalla se ve como una franja entre hojas y en el PDF empieza una hoja nueva. Clic en la franja
   para quitarlo.

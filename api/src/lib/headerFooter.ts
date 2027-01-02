@@ -84,7 +84,7 @@ export function marginTemplate(part: string | null, styles: string, side: "top" 
 export const reservedMargin = (height: number) => (height > 0 ? Math.min(Math.ceil(height) + GAP, 400) : 0);
 
 /**
- * CSS solo para el PDF con encabezado/pie: reserva los márgenes (gana al `@page` de la plantilla)
+ * CSS solo para el PDF con encabezado/pie: reserva los márgenes (ver `addMarginCss`)
  * y quita a `.page` (la hoja de la plantilla base) la altura fija que daría una página en blanco.
  */
 export function marginCss(top: number, bottom: number, chosen: PdfParts["margins"] = {}): string {
@@ -94,4 +94,18 @@ export function marginCss(top: number, bottom: number, chosen: PdfParts["margins
   @page { margin-top: ${margin(top, chosen.top)}px !important; margin-bottom: ${margin(bottom, chosen.bottom)}px !important; }
   .page { min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
 </style>`;
+}
+
+/**
+ * Añade el CSS de márgenes al PRINCIPIO y al final del documento. Entre dos `@page` con `!important`,
+ * Chromium respeta el PRIMERO (al revés que en CSS normal): solo al final perdía contra el
+ * `<style data-pdf-margins>` de la plantilla y el contenido quedaba debajo del encabezado.
+ * La copia final cubre el caso normal y que Chromium corrija ese comportamiento.
+ */
+export function addMarginCss(html: string, css: string): string {
+  // Detrás de <head> o <body>; nunca antes del doctype (activaría el modo quirks).
+  const open = /<head\b[^>]*>/i.exec(html) ?? /<body\b[^>]*>/i.exec(html) ?? /^\s*<!doctype[^>]*>/i.exec(html);
+  const at = open ? open.index + open[0].length : 0;
+  const result = html.slice(0, at) + css + html.slice(at);
+  return result.includes("</body>") ? result.replace("</body>", () => `${css}</body>`) : result + css;
 }
