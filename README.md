@@ -400,7 +400,9 @@ Cada plantilla puede ir en una categoría con niveles: `poliza > renovacion > cl
 - **`analyze.ts`**: detecta las variables con el **AST de Handlebars** (no con regex), igual que la API.
 - **Encabezado y pie** (`headerFooter.ts` en `web/` y `api/`): se activan en el panel y van en el HTML
   como `<header data-pdf-header>` / `<footer data-pdf-footer>`. El PDF los repite en cada página, rellena sus
-  comodines y numera con `<span class="pageNumber">` / `totalPages`. El margen se calcula según su alto.
+  comodines y numera con `<span class="pageNumber">` / `totalPages`. El margen se calcula según su alto
+  (medido al ancho de la hoja elegida). Si margen superior + inferior pasan de **856 px** (Carta menos 200 px
+  para el contenido), la API responde **422** (`encabezado_muy_alto`).
   La vista previa no pagina: aparecen una sola vez. No heredan el estilo de `body`: usar `style` propio.
 - **Marca de agua** (`watermark.ts`, `WatermarkSection.tsx`): imagen con posición (3 × 3), tamaño e intensidad.
   Es un bloque `position: fixed` en el HTML, que Chromium repite en todas las páginas del PDF (la vista
@@ -409,8 +411,8 @@ Cada plantilla puede ir en una categoría con niveles: `poliza > renovacion > cl
   Cambia el ancho del editor y de las vistas previas, y el tamaño del PDF (`@page { size }`).
 - **Márgenes de la hoja** (`margins.ts`, `MarginsSection.tsx`): arriba, abajo, izquierda y derecha (0–5 cm).
   Se guardan en el HTML como `<style data-pdf-margins>` con `@page`, así valen en todas las páginas. Si el
-  encabezado o el pie necesitan más alto que el margen, manda su alto (la API pone su `@page` antes y
-  después de la plantilla, porque Chromium respeta el primer `!important`). No sirven para un PDF importado como imagen.
+  encabezado o el pie necesitan más alto que el margen, manda su alto (la API pone su `@page` tras el doctype
+  y al final de la plantilla, porque Chromium respeta el primer `!important`). No sirven para un PDF importado como imagen.
 - **Salto de página** (`pageBreak.ts`): botón **Insertar salto de página** de la barra de la vista Diseño. Parte el párrafo en el
   cursor; en pantalla se ve como una franja entre hojas y en el PDF empieza una hoja nueva. Clic en la franja
   para quitarlo.

@@ -1,6 +1,14 @@
 import { chromium, type Browser, type BrowserContext } from "playwright";
 import { inLambda } from "./env";
-import { addMarginCss, marginCss, marginTemplate, reservedMargin, splitHeaderFooter } from "./headerFooter";
+import {
+  addMarginCss,
+  effectiveMargins,
+  marginCss,
+  marginTemplate,
+  MAX_VERTICAL_MARGINS,
+  reservedMargin,
+  splitHeaderFooter,
+} from "./headerFooter";
 import { HttpError } from "./http";
 import { log, outsideRequest } from "./logger";
 import { semaphore } from "./semaphore";
@@ -93,7 +101,7 @@ async function openPage(context: BrowserContext, timeoutMs: number) {
 
 async function printPage(context: BrowserContext, html: string, timeoutMs: number): Promise<Buffer> {
   const page = await openPage(context, timeoutMs);
-  const { body, header, footer, styles, margins } = splitHeaderFooter(html);
+  const { body, header, footer, styles, margins, pageWidth } = splitHeaderFooter(html);
   if (!header && !footer) {
     await page.setContent(html, { waitUntil: "load" });
     return page.pdf(FORMAT);
@@ -101,8 +109,8 @@ async function printPage(context: BrowserContext, html: string, timeoutMs: numbe
 
   const headerTemplate = marginTemplate(header, styles, "top");
   const footerTemplate = marginTemplate(footer, styles, "bottom");
-  // Medir cada caja (al ancho de una hoja Carta) para reservarle ese margen.
-  await page.setViewportSize({ width: 816, height: 1056 });
+  // Medir cada caja (al ancho de la hoja elegida) para reservarle ese margen.
+  await page.setViewportSize({ width: pageWidth, height: 1056 });
   const measure = async (part: string | null, template: string) => {
     if (!part) return 0;
     await page.setContent(`<body style="margin: 0"><div id="box" style="display: flow-root">${template}</div></body>`, {
@@ -112,6 +120,14 @@ async function printPage(context: BrowserContext, html: string, timeoutMs: numbe
   };
   const top = await measure(header, headerTemplate);
   const bottom = await measure(footer, footerTemplate);
+  const total = effectiveMargins(top, bottom, margins);
+  if (total.top + total.bottom > MAX_VERTICAL_MARGINS) {
+    throw new HttpError(
+      422,
+      "El encabezado y el pie (más los márgenes) no dejan sitio para el contenido. Reduce su altura o los márgenes.",
+      "encabezado_muy_alto",
+    );
+  }
 
   await page.setContent(addMarginCss(body, marginCss(top, bottom, margins)), { waitUntil: "load" });
   return page.pdf({ ...FORMAT, displayHeaderFooter: true, headerTemplate, footerTemplate });
